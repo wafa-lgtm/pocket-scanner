@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pocket Scanner</title>
+  <meta name="description" content="Scan documents with your phone camera and save them as PDF, Word or pictures.">
+  <meta name="theme-color" content="#1f5eff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Scanner">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="28" height="28">
+      <span>Pocket Scanner</span>
+    </div>
+    <button id="clearBtn" class="link danger" hidden>Clear all</button>
+  </header>
+
+  <main>
+    <div id="installHint" class="install-hint" hidden>
+      <span>Install it like an app: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</span>
+      <button class="link" id="installHintClose" aria-label="Dismiss">✕</button>
+    </div>
+
+    <section id="empty" class="empty">
+      <div class="empty-art" aria-hidden="true">📄</div>
+      <h1>Scan a document</h1>
+      <p>Take a photo of a page, or pick pictures you already have. Then crop, clean them up and save as PDF, Word or pictures.</p>
+    </section>
+
+    <section id="docSection" hidden>
+      <label class="field">
+        <span>File name</span>
+        <input id="docName" type="text" autocomplete="off" spellcheck="false" maxlength="80">
+      </label>
+      <p class="muted small">Tap a page to crop, rotate or change its look. Use the arrows to reorder.</p>
+      <ol id="pages" class="pages"></ol>
+
+      <div class="export">
+        <h2>Save as</h2>
+        <div class="export-buttons">
+          <button class="export-btn" data-export="pdf"><b>PDF</b><span>All pages, one file</span></button>
+          <button class="export-btn" data-export="docx"><b>Word</b><span>.docx for Microsoft Word</span></button>
+          <button class="export-btn" data-export="images"><b>Pictures</b><span>JPG for each page</span></button>
+        </div>
+        <label class="field inline">
+          <span>PDF page size</span>
+          <select id="pageSize">
+            <option value="a4">A4</option>
+            <option value="letter">US Letter</option>
+            <option value="fit">Same as scan</option>
+          </select>
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <nav class="actionbar">
+    <button id="cameraBtn" class="primary big">
+      <span aria-hidden="true">📷</span> Scan
+    </button>
+    <button id="galleryBtn" class="secondary big">
+      <span aria-hidden="true">🖼️</span> Add pictures
+    </button>
+    <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+    <input id="galleryInput" type="file" accept="image/*" multiple hidden>
+  </nav>
+
+  <!-- Page editor -->
+  <div id="editor" class="editor" hidden role="dialog" aria-modal="true" aria-label="Edit page">
+    <div class="editor-top">
+      <button id="edCancel" class="link light">Cancel</button>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="crop" role="tab">Crop</button>
+        <button class="tab" data-tab="look" role="tab">Look</button>
+      </div>
+      <button id="edSave" class="link light strong">Done</button>
+    </div>
+    <div id="stage" class="stage">
+      <canvas id="stageCanvas"></canvas>
+      <div id="stageBusy" class="busy" hidden><div class="spinner"></div></div>
+    </div>
+    <div class="editor-tools" data-pane="crop">
+      <button id="edRotate" class="tool"><span aria-hidden="true">↻</span>Rotate</button>
+      <button id="edAuto" class="tool"><span aria-hidden="true">✨</span>Auto</button>
+      <button id="edFull" class="tool"><span aria-hidden="true">⛶</span>Whole photo</button>
+    </div>
+    <div class="editor-tools filters" data-pane="look" hidden id="filterList"></div>
+    <div class="editor-hint" id="edHint">Drag the corners onto the page edges.</div>
+  </div>
+
+  <!-- Export result -->
+  <div id="sheet" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <h2 id="sheetTitle">Ready</h2>
+      <p id="sheetInfo" class="muted"></p>
+      <div class="sheet-actions">
+        <button id="shareBtn" class="primary big">Share / Save</button>
+        <button id="downloadBtn" class="secondary big">Download</button>
+      </div>
+      <p class="muted small" id="sheetHelp"></p>
+      <button id="sheetClose" class="link">Close</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="busy" class="busy fullscreen" hidden><div class="spinner"></div><p id="busyText">Working…</p></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
