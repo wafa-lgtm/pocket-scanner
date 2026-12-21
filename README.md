@@ -1,11 +1,12 @@
 # Pocket Scanner
 
-A document scanner that runs in the browser. It works on iPhone, Android (Samsung) and PC, and installs to the home screen like an app.
+A document scanner and converter that runs in the browser. It works on iPhone, Android (Samsung) and PC, and installs to the home screen like an app.
 
 - **Scan:** take a photo or pick pictures. The page edges are found automatically, and you can drag the corners to adjust.
 - **Clean up:** rotate, and choose a look: Original, Enhance, Document (removes shadows), Grayscale or B&W.
 - **Multi-page:** add pages, reorder them and delete them.
 - **Save as:** PDF, Word (.docx) or JPG pictures. Use Share to send to Photos, Files, AirDrop, WhatsApp or Drive, or Download.
+- **Word → PDF:** turns a .docx file into a PDF that keeps the layout: fonts, tables, pictures, page breaks. The pages are stored as images, so text in that PDF can't be selected. Old .doc files need to be saved as .docx first.
 - **PDF → editable Word:** turns a PDF that contains text into a Word file you can edit. Pages without text (scans) are kept as pictures; there's no OCR.
 - **Link devices with a QR code:** no account and no email. Scan the QR code shown on your PC (or another phone) once. After that, the *Send to device* buttons send files straight across, device to device (WebRTC through the free PeerJS service). Both devices need the app open.
 - **Private:** everything is processed and stored on your device. Scans are never uploaded to a server.
@@ -35,4 +36,6 @@ Then open that link on each device. On iPhone: Safari → Share → **Add to Hom
 - [PDF.js](https://github.com/mozilla/pdf.js) 4.10 (Apache-2.0): reads PDFs for the Word converter
 - [PeerJS](https://github.com/peers/peerjs) 1.5 (MIT): device-to-device transfer
 - [jsQR](https://github.com/cozmo/jsQR) 1.4 (Apache-2.0): reads QR codes from the camera
+- [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) 0.4 (Apache-2.0) + [JSZip](https://github.com/Stuk/jszip) 3.10 (MIT): lay out Word files for Word → PDF
+- [html2canvas](https://github.com/niklasvh/html2canvas) 1.4 (MIT): turns the laid-out pages into images
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0 (MIT): draws QR codes

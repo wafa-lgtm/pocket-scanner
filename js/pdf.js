@@ -51,7 +51,9 @@ export function makePdf(images, opts = {}) {
     const imageN = pageN + 2;
 
     let pw, ph;
-    if (size === 'fit') {
+    if (img.pageSize) {
+      [pw, ph] = img.pageSize; // exact page (e.g. from a Word document)
+    } else if (size === 'fit') {
       // Keep the image's aspect ratio; width of an A4 page.
       pw = PAGE_SIZES.a4[0];
       ph = (img.height / img.width) * pw;
@@ -59,7 +61,7 @@ export function makePdf(images, opts = {}) {
       [pw, ph] = PAGE_SIZES[size];
       if (img.width > img.height) [pw, ph] = [ph, pw]; // landscape page for landscape scans
     }
-    const m = size === 'fit' ? 0 : margin;
+    const m = size === 'fit' || img.pageSize ? 0 : margin;
     const scale = Math.min((pw - 2 * m) / img.width, (ph - 2 * m) / img.height);
     const dw = img.width * scale;
     const dh = img.height * scale;

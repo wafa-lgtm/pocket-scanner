@@ -15,7 +15,7 @@ import qrcode from '../vendor/qrcode.mjs';
 const $ = (id) => document.getElementById(id);
 const els = {
   empty: $('empty'), docSection: $('docSection'), pages: $('pages'), docName: $('docName'),
-  clearBtn: $('clearBtn'), cameraBtn: $('cameraBtn'), galleryBtn: $('galleryBtn'),
+  clearBtn: $('clearBtn'),
   cameraInput: $('cameraInput'), galleryInput: $('galleryInput'), pageSize: $('pageSize'),
   editor: $('editor'), stage: $('stage'), stageCanvas: $('stageCanvas'), stageBusy: $('stageBusy'),
   filterList: $('filterList'), edHint: $('edHint'),
@@ -66,6 +66,18 @@ function formatSize(bytes) {
 
 /* ---------- page list ---------- */
 
+const icon = (name) => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+function addCard() {
+  const li = document.createElement('li');
+  const b = document.createElement('button');
+  b.className = 'add-card';
+  b.innerHTML = `${icon('plus')}<span>Add page</span>`;
+  b.onclick = () => els.cameraInput.click();
+  li.append(b);
+  return li;
+}
+
 function thumbUrl(page) {
   let entry = thumbUrls.get(page.id);
   if (!entry || entry.blob !== page.thumb) {
@@ -80,8 +92,7 @@ function render() {
   const has = pages.length > 0;
   els.empty.hidden = has;
   els.docSection.hidden = !has;
-  els.clearBtn.hidden = !has;
-  els.cameraBtn.lastChild.textContent = has ? ' Scan more' : ' Scan';
+  $('pageCount').textContent = `${pages.length} page${pages.length === 1 ? '' : 's'}`;
 
   els.pages.replaceChildren(...pages.map((page, i) => {
     const li = document.createElement('li');
@@ -91,10 +102,10 @@ function render() {
         <span class="page-num">${i + 1}</span>
       </button>
       <div class="page-actions">
-        <button class="left" aria-label="Move earlier" ${i === 0 ? 'disabled' : ''}>◀</button>
-        <button class="edit" aria-label="Edit">✎</button>
-        <button class="del" aria-label="Delete page">🗑</button>
-        <button class="right" aria-label="Move later" ${i === pages.length - 1 ? 'disabled' : ''}>▶</button>
+        <button class="left" aria-label="Move earlier" ${i === 0 ? 'disabled' : ''}>${icon('left')}</button>
+        <button class="edit" aria-label="Edit">${icon('edit')}</button>
+        <button class="del" aria-label="Delete page">${icon('trash')}</button>
+        <button class="right" aria-label="Move later" ${i === pages.length - 1 ? 'disabled' : ''}>${icon('right')}</button>
       </div>`;
     li.querySelector('.page-thumb').onclick = () => openEditor(page);
     li.querySelector('.edit').onclick = () => openEditor(page);
@@ -102,7 +113,7 @@ function render() {
     li.querySelector('.left').onclick = () => movePage(i, -1);
     li.querySelector('.right').onclick = () => movePage(i, 1);
     return li;
-  }));
+  }), addCard());
 
   for (const id of [...thumbUrls.keys()]) {
     if (!pages.some((p) => p.id === id)) { URL.revokeObjectURL(thumbUrls.get(id).url); thumbUrls.delete(id); }
@@ -126,7 +137,7 @@ async function deletePage(page) {
 }
 
 els.clearBtn.onclick = async () => {
-  if (!confirm(`Delete all ${pages.length} page(s) and start a new scan?`)) return;
+  if (!confirm(`Start a new scan? The ${pages.length} current page(s) will be deleted.`)) return;
   pages = [];
   await store.clear();
   els.docName.value = defaultName();
@@ -139,8 +150,8 @@ els.pageSize.addEventListener('change', () => localStorage.setItem('pageSize', e
 
 /* ---------- adding pictures ---------- */
 
-els.cameraBtn.onclick = () => els.cameraInput.click();
-els.galleryBtn.onclick = () => els.galleryInput.click();
+document.querySelectorAll('[data-action="camera"]').forEach((b) => { b.onclick = () => els.cameraInput.click(); });
+document.querySelectorAll('[data-action="gallery"]').forEach((b) => { b.onclick = () => els.galleryInput.click(); });
 
 els.cameraInput.onchange = async () => {
   const files = [...els.cameraInput.files];
@@ -486,13 +497,22 @@ function showSheet(label, files, download, note = '') {
   pending = { files, download };
   const total = files.reduce((s, f) => s + f.size, 0);
   els.sheetTitle.textContent = label;
-  els.sheetInfo.textContent = (files.length > 1
+  els.sheetInfo.textContent = files.length > 1
     ? `${files.length} files · ${formatSize(total)}`
-    : `${files[0].name} · ${formatSize(total)}`) + (note ? ` — ${note}` : '');
+    : `${files[0].name} · ${formatSize(total)}`;
+  $('sheetNote').hidden = !note;
+  $('sheetNote').textContent = note ? note.charAt(0).toUpperCase() + note.slice(1) + '.' : '';
+  const kind = files.length > 1 && !files.every((f) => f.type === 'image/jpeg') ? 'zip'
+    : files[0].type === 'application/pdf' ? 'pdf'
+      : files[0].type === 'image/jpeg' ? 'img'
+        : files[0].name.endsWith('.docx') ? 'word' : 'zip';
+  const badge = $('sheetBadge');
+  badge.className = `file-badge ${kind}`;
+  badge.textContent = { pdf: 'PDF', word: 'DOCX', img: files.length > 1 ? `${files.length} JPG` : 'JPG', zip: 'FILES' }[kind];
   const canShare = !!(navigator.canShare && navigator.canShare({ files }));
   els.shareBtn.hidden = !canShare;
-  els.downloadBtn.textContent = download.name.endsWith('.zip') ? 'Download as ZIP' : 'Download';
-  els.downloadBtn.className = canShare ? 'secondary big' : 'primary big';
+  els.downloadBtn.querySelector('span').textContent = download.name.endsWith('.zip') ? 'Download as ZIP' : 'Download';
+  els.downloadBtn.className = canShare ? 'btn soft big' : 'btn primary big';
   els.sheetHelp.textContent = canShare
     ? (files[0].type === 'image/jpeg'
       ? 'Share / Save lets you save to Photos, Files, AirDrop, WhatsApp, email or Google Drive.'
@@ -511,8 +531,9 @@ function renderSendTargets() {
   label.textContent = 'Send to a linked device';
   els.sendTo.replaceChildren(label, ...devices.map((d) => {
     const b = document.createElement('button');
-    b.className = 'secondary big';
-    b.textContent = `📲 ${d.name}`;
+    b.className = 'send-btn';
+    b.innerHTML = `${icon('send')}<span></span>`;
+    b.querySelector('span').textContent = `Send to ${d.name}`;
     b.onclick = () => sendPending(d, b);
     return b;
   }));
@@ -520,16 +541,17 @@ function renderSendTargets() {
 
 async function sendPending(device, btn) {
   if (!pending) return;
-  const original = btn.textContent;
+  const label = btn.querySelector('span');
+  const original = label.textContent;
   btn.disabled = true;
-  btn.textContent = `Connecting to ${device.name}…`;
+  label.textContent = `Connecting to ${device.name}…`;
   try {
-    await sendFiles(device.code, pending.files, (msg) => { btn.textContent = msg; });
-    btn.textContent = `✓ Sent to ${device.name}`;
+    await sendFiles(device.code, pending.files, (msg) => { label.textContent = msg; });
+    label.textContent = `✓ Sent to ${device.name}`;
     toast(`Sent to ${device.name}`);
   } catch (err) {
     console.error(err);
-    btn.textContent = original;
+    label.textContent = original;
     toast(err.message || 'Sending failed.', 5000);
   } finally {
     btn.disabled = false;
@@ -579,10 +601,32 @@ $('pdfInput').onchange = async () => {
     let note = '';
     if (!textPages) note = 'this PDF has no text inside (it is a scan), so the pages are kept as pictures';
     else if (imagePages) note = `${imagePages} page(s) had no text and are kept as pictures`;
-    showSheet('Editable Word ready', [out], out, note);
+    showSheet('Word file ready', [out], out, note || 'Text and headings can be edited in Word');
   } catch (err) {
     console.error(err);
     toast(err.message || 'Could not convert this PDF.', 5000);
+  } finally {
+    busy(false);
+  }
+};
+
+/* ---------- Word to PDF ---------- */
+
+$('wordToPdfBtn').onclick = () => $('wordInput').click();
+$('wordInput').onchange = async () => {
+  const file = $('wordInput').files[0];
+  $('wordInput').value = '';
+  if (!file) return;
+  busy(true, 'Opening Word file…');
+  try {
+    const { docxToPdf } = await import('./word2pdf.js');
+    const { blob, pages: n } = await docxToPdf(file, (msg) => { els.busyText.textContent = msg; });
+    const name = file.name.replace(/\.docx?$/i, '') + '.pdf';
+    const out = new File([blob], name, { type: 'application/pdf' });
+    showSheet('PDF ready', [out], out, `${n} page${n === 1 ? '' : 's'}. The layout is kept; text in this PDF can't be selected or searched`);
+  } catch (err) {
+    console.error(err);
+    toast(err.message || 'Could not convert this Word file.', 5000);
   } finally {
     busy(false);
   }
@@ -610,15 +654,19 @@ function renderDevices() {
   }
   ul.replaceChildren(...list.map((d) => {
     const li = document.createElement('li');
+    const ic = document.createElement('span');
+    ic.className = 'dev-icon';
+    ic.innerHTML = icon('devices');
     const info = document.createElement('div');
+    info.className = 'dev-info';
     info.innerHTML = '<b></b><br><small></small>';
     info.querySelector('b').textContent = d.name;
     info.querySelector('small').textContent = formatCode(d.code);
     const rm = document.createElement('button');
-    rm.className = 'link danger';
+    rm.className = 'btn ghost danger small';
     rm.textContent = 'Remove';
     rm.onclick = () => { if (confirm(`Unlink ${d.name}?`)) forgetDevice(d.code); };
-    li.append(info, rm);
+    li.append(ic, info, rm);
     return li;
   }));
 }
@@ -641,6 +689,7 @@ function closeLinkSheet() {
 
 $('devicesBtn').onclick = openLinkSheet;
 $('linkBtn').onclick = openLinkSheet;
+$('dockDevices').onclick = openLinkSheet;
 $('linkClose').onclick = closeLinkSheet;
 $('linkSheet').addEventListener('click', (e) => { if (e.target === $('linkSheet')) closeLinkSheet(); });
 $('myNameInput').addEventListener('change', (e) => { if (e.target.value.trim()) setMyName(e.target.value); });

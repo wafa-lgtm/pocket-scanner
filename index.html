@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pocket Scanner</title>
-  <meta name="description" content="Scan documents with your phone camera and save them as PDF, Word or pictures.">
-  <meta name="theme-color" content="#1f5eff">
+  <meta name="description" content="Scan documents with your phone camera and save them as PDF, Word or pictures. Convert PDF and Word files.">
+  <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1118" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,75 +17,128 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Icon set -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.6l1.2-1.8A1.5 1.5 0 0 1 9.5 3.5h5a1.5 1.5 0 0 1 1.2.7L16.9 6h1.6A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.5" r="3.8"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m21 16-5-5-9 9"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 17v-4h1.2a1.2 1.2 0 0 1 0 2.4H8.5M13 13v4h.8a1.6 1.6 0 0 0 1.6-1.6v-.8a1.6 1.6 0 0 0-1.6-1.6zM17.5 13h-1.3v4M16.2 15.1h1.1"/></symbol>
+    <symbol id="i-word" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m8 12 1.3 5 1.7-4 1.7 4 1.3-5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-devices" viewBox="0 0 24 24"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M6 18h6M9 14v4"/><rect x="15.5" y="8" width="6.5" height="12" rx="1.5"/><path d="M18.5 17.5h.5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 18v3h-1"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </svg>
+
   <header class="topbar">
     <div class="brand">
-      <img src="icons/icon-192.png" alt="" width="28" height="28">
-      <span>Pocket Scanner</span>
+      <img src="icons/icon-192.png" alt="" width="32" height="32">
+      <div>
+        <div class="brand-name">Pocket Scanner</div>
+        <div class="brand-sub">Scan · Convert · Send</div>
+      </div>
     </div>
-    <div class="top-actions">
-      <button id="clearBtn" class="link danger" hidden>Clear all</button>
-      <button id="devicesBtn" class="pill" aria-label="Linked devices">🔗 Devices</button>
-    </div>
+    <button id="devicesBtn" class="icon-btn" aria-label="Linked devices" title="Linked devices">
+      <svg class="ic"><use href="#i-devices"/></svg>
+    </button>
   </header>
 
   <main>
     <div id="installHint" class="install-hint" hidden>
       <span>Install it like an app: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</span>
-      <button class="link" id="installHintClose" aria-label="Dismiss">✕</button>
+      <button class="icon-btn small" id="installHintClose" aria-label="Dismiss"><svg class="ic"><use href="#i-close"/></svg></button>
     </div>
 
-    <section id="empty" class="empty">
-      <div class="empty-art" aria-hidden="true">📄</div>
+    <section id="empty" class="hero">
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-page"><span></span><span></span><span></span><span class="short"></span></div>
+        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+        <div class="hero-beam"></div>
+      </div>
       <h1>Scan a document</h1>
-      <p>Take a photo of a page, or pick pictures you already have. Then crop, clean them up and save as PDF, Word or pictures.</p>
+      <p>Point your camera at a page. It finds the edges, straightens the page and makes the text sharp.</p>
+      <div class="hero-actions">
+        <button class="btn primary" data-action="camera"><svg class="ic"><use href="#i-camera"/></svg>Scan with camera</button>
+        <button class="btn soft" data-action="gallery"><svg class="ic"><use href="#i-image"/></svg>From photos</button>
+      </div>
     </section>
 
-    <section id="docSection" hidden>
-      <label class="field">
-        <span>File name</span>
-        <input id="docName" type="text" autocomplete="off" spellcheck="false" maxlength="80">
-      </label>
-      <p class="muted small">Tap a page to crop, rotate or change its look. Use the arrows to reorder.</p>
+    <section id="docSection" class="card doc-card" hidden>
+      <div class="doc-head">
+        <div class="doc-title">
+          <span class="eyebrow">Current scan · <span id="pageCount">0 pages</span></span>
+          <input id="docName" type="text" autocomplete="off" spellcheck="false" maxlength="80" aria-label="File name" placeholder="File name">
+        </div>
+        <button id="clearBtn" class="btn ghost danger small">New scan</button>
+      </div>
       <ol id="pages" class="pages"></ol>
 
       <div class="export">
-        <h2>Save as</h2>
-        <div class="export-buttons">
-          <button class="export-btn" data-export="pdf"><b>PDF</b><span>All pages, one file</span></button>
-          <button class="export-btn" data-export="docx"><b>Word</b><span>.docx for Microsoft Word</span></button>
-          <button class="export-btn" data-export="images"><b>Pictures</b><span>JPG for each page</span></button>
+        <div class="export-head">
+          <h2>Save as</h2>
+          <label class="size-select">
+            <span>PDF size</span>
+            <select id="pageSize">
+              <option value="a4">A4</option>
+              <option value="letter">Letter</option>
+              <option value="fit">Same as scan</option>
+            </select>
+          </label>
         </div>
-        <label class="field inline">
-          <span>PDF page size</span>
-          <select id="pageSize">
-            <option value="a4">A4</option>
-            <option value="letter">US Letter</option>
-            <option value="fit">Same as scan</option>
-          </select>
-        </label>
+        <div class="export-buttons">
+          <button class="export-btn pdf" data-export="pdf"><svg class="ic"><use href="#i-pdf"/></svg><b>PDF</b><span>One file</span></button>
+          <button class="export-btn word" data-export="docx"><svg class="ic"><use href="#i-word"/></svg><b>Word</b><span>.docx</span></button>
+          <button class="export-btn img" data-export="images"><svg class="ic"><use href="#i-image"/></svg><b>Pictures</b><span>JPG</span></button>
+        </div>
       </div>
     </section>
 
     <section class="tools">
-      <h2>Tools</h2>
-      <button class="tool-row" id="pdfToWordBtn">
-        <span class="tool-icon" aria-hidden="true">📝</span>
-        <span><b>PDF → editable Word</b><small>Turn a PDF with text into a Word file you can edit</small></span>
-      </button>
-      <button class="tool-row" id="linkBtn">
-        <span class="tool-icon" aria-hidden="true">📲</span>
-        <span><b>Link devices with QR code</b><small>Send scans to your PC or another phone, no account needed</small></span>
-      </button>
+      <h2 class="section-title">Convert &amp; share</h2>
+      <div class="tile-grid">
+        <button class="tile t-pdfword" id="pdfToWordBtn">
+          <span class="tile-icons"><svg class="ic"><use href="#i-pdf"/></svg><svg class="ic arrow"><use href="#i-arrow"/></svg><svg class="ic"><use href="#i-word"/></svg></span>
+          <b>PDF to Word</b><small>Editable text</small>
+        </button>
+        <button class="tile t-wordpdf" id="wordToPdfBtn">
+          <span class="tile-icons"><svg class="ic"><use href="#i-word"/></svg><svg class="ic arrow"><use href="#i-arrow"/></svg><svg class="ic"><use href="#i-pdf"/></svg></span>
+          <b>Word to PDF</b><small>Keeps the layout</small>
+        </button>
+        <button class="tile t-imgpdf" data-action="gallery">
+          <span class="tile-icons"><svg class="ic"><use href="#i-image"/></svg><svg class="ic arrow"><use href="#i-arrow"/></svg><svg class="ic"><use href="#i-pdf"/></svg></span>
+          <b>Photos to PDF</b><small>Pick from gallery</small>
+        </button>
+        <button class="tile t-link" id="linkBtn">
+          <span class="tile-icons"><svg class="ic"><use href="#i-qr"/></svg><svg class="ic arrow"><use href="#i-arrow"/></svg><svg class="ic"><use href="#i-devices"/></svg></span>
+          <b>Link devices</b><small>QR code, no account</small>
+        </button>
+      </div>
       <input id="pdfInput" type="file" accept="application/pdf,.pdf" hidden>
+      <input id="wordInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+      <p class="footnote">Your files stay on this device. Nothing is uploaded.</p>
     </section>
   </main>
 
-  <nav class="actionbar">
-    <button id="cameraBtn" class="primary big">
-      <span aria-hidden="true">📷</span> Scan
+  <nav class="dock" aria-label="Main actions">
+    <button class="dock-btn" data-action="gallery">
+      <svg class="ic"><use href="#i-image"/></svg><span>Photos</span>
     </button>
-    <button id="galleryBtn" class="secondary big">
-      <span aria-hidden="true">🖼️</span> Add pictures
+    <button id="cameraBtn" class="shutter" data-action="camera" aria-label="Scan with camera">
+      <svg class="ic"><use href="#i-camera"/></svg>
+    </button>
+    <button class="dock-btn" id="dockDevices">
+      <svg class="ic"><use href="#i-send"/></svg><span>Devices</span>
     </button>
     <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
     <input id="galleryInput" type="file" accept="image/*" multiple hidden>
@@ -93,63 +147,71 @@
   <!-- Page editor -->
   <div id="editor" class="editor" hidden role="dialog" aria-modal="true" aria-label="Edit page">
     <div class="editor-top">
-      <button id="edCancel" class="link light">Cancel</button>
+      <button id="edCancel" class="ed-link">Cancel</button>
       <div class="tabs" role="tablist">
         <button class="tab active" data-tab="crop" role="tab">Crop</button>
         <button class="tab" data-tab="look" role="tab">Look</button>
       </div>
-      <button id="edSave" class="link light strong">Done</button>
+      <button id="edSave" class="ed-link strong">Done</button>
     </div>
     <div id="stage" class="stage">
       <canvas id="stageCanvas"></canvas>
       <div id="stageBusy" class="busy" hidden><div class="spinner"></div></div>
     </div>
     <div class="editor-tools" data-pane="crop">
-      <button id="edRotate" class="tool"><span aria-hidden="true">↻</span>Rotate</button>
-      <button id="edAuto" class="tool"><span aria-hidden="true">✨</span>Auto</button>
-      <button id="edFull" class="tool"><span aria-hidden="true">⛶</span>Whole photo</button>
+      <button id="edRotate" class="tool"><svg class="ic"><use href="#i-rotate"/></svg>Rotate</button>
+      <button id="edAuto" class="tool"><svg class="ic"><use href="#i-wand"/></svg>Auto</button>
+      <button id="edFull" class="tool"><svg class="ic"><use href="#i-expand"/></svg>Whole photo</button>
     </div>
     <div class="editor-tools filters" data-pane="look" hidden id="filterList"></div>
-    <div class="editor-hint" id="edHint">Drag the corners onto the page edges.</div>
+    <div class="editor-hint" id="edHint">Drag the corners onto the edges of the page.</div>
   </div>
 
   <!-- Export result -->
   <div id="sheet" class="sheet-backdrop" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-      <h2 id="sheetTitle">Ready</h2>
-      <p id="sheetInfo" class="muted"></p>
+      <div class="grabber" aria-hidden="true"></div>
+      <div class="sheet-file">
+        <div class="file-badge" id="sheetBadge">PDF</div>
+        <div>
+          <h2 id="sheetTitle">Ready</h2>
+          <p id="sheetInfo" class="muted"></p>
+        </div>
+      </div>
+      <p id="sheetNote" class="note" hidden></p>
       <div class="sheet-actions">
-        <button id="shareBtn" class="primary big">Share / Save</button>
-        <button id="downloadBtn" class="secondary big">Download</button>
+        <button id="shareBtn" class="btn primary big"><svg class="ic"><use href="#i-share"/></svg>Share / Save</button>
+        <button id="downloadBtn" class="btn soft big"><svg class="ic"><use href="#i-download"/></svg><span>Download</span></button>
       </div>
       <div id="sendTo" class="send-to" hidden></div>
-      <p class="muted small" id="sheetHelp"></p>
-      <button id="sheetClose" class="link">Close</button>
+      <p class="muted small center" id="sheetHelp"></p>
+      <button id="sheetClose" class="btn ghost">Close</button>
     </div>
   </div>
 
   <!-- Link devices -->
   <div id="linkSheet" class="sheet-backdrop" hidden>
     <div class="sheet scroll" role="dialog" aria-modal="true" aria-labelledby="linkTitle">
-      <h2 id="linkTitle">Link your devices</h2>
-      <p class="muted small">No account or email. On your other device, open Pocket Scanner, tap <b>Devices</b> then <b>Scan the other device's code</b>, and point it at this QR code.</p>
-      <div id="qrBox" class="qr"></div>
-      <p class="code-line">This device's code: <b id="myCodeText"></b></p>
+      <div class="grabber" aria-hidden="true"></div>
+      <h2 id="linkTitle" class="center">Link your devices</h2>
+      <p class="muted small center">No account or email. On your other device, open Pocket Scanner, tap <b>Devices</b> then <b>Scan code</b>, and point it at this QR code.</p>
+      <div class="qr-card">
+        <div id="qrBox" class="qr"></div>
+        <p class="code-line">Code <b id="myCodeText"></b></p>
+      </div>
       <label class="field">
         <span>This device's name</span>
         <input id="myNameInput" type="text" maxlength="40" autocomplete="off">
       </label>
-      <div class="sheet-actions">
-        <button id="scanCodeBtn" class="primary big">📷 Scan the other device's code</button>
-      </div>
+      <button id="scanCodeBtn" class="btn primary big full"><svg class="ic"><use href="#i-qr"/></svg>Scan code</button>
       <form id="codeForm" class="code-form">
-        <input id="codeInput" type="text" placeholder="…or type its code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9">
-        <button class="secondary" type="submit">Link</button>
+        <input id="codeInput" type="text" placeholder="…or type the other device's code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9">
+        <button class="btn soft" type="submit">Link</button>
       </form>
       <h3>Linked devices</h3>
       <ul id="deviceList" class="device-list"></ul>
       <p class="muted small">Both devices need Pocket Scanner open to send or receive. Files go straight from one device to the other.</p>
-      <button id="linkClose" class="link">Close</button>
+      <button id="linkClose" class="btn ghost full">Close</button>
     </div>
   </div>
 
@@ -158,7 +220,7 @@
     <video id="qrVideo" playsinline muted></video>
     <div class="qr-frame" aria-hidden="true"></div>
     <p>Point the camera at the QR code on the other device.</p>
-    <button id="qrCancel" class="secondary big">Cancel</button>
+    <button id="qrCancel" class="btn soft big">Cancel</button>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
