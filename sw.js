@@ -1,9 +1,9 @@
 // Offline support: keep the app files cached; refresh them in the background.
-const CACHE = 'pocket-scanner-v5';
+const CACHE = 'pocket-scanner-v6';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/store.js', 'js/imaging.js', 'js/pdf.js', 'js/docx.js', 'js/zip.js',
-  'js/link.js', 'js/convert.js', 'js/word2pdf.js', 'vendor/qrcode.mjs', 'vendor/peerjs.min.js',
+  'js/camera.js', 'js/link.js', 'js/convert.js', 'js/word2pdf.js', 'vendor/qrcode.mjs', 'vendor/peerjs.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'fonts/plus-jakarta-sans-latin-wght-normal.woff2',
 ];

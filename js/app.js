@@ -11,6 +11,7 @@ import {
   linkWith, sendFiles, setAcceptNewLinks, scanQr,
 } from './link.js';
 import qrcode from '../vendor/qrcode.mjs';
+import { cameraSupported, startCamera, stopCamera, torchSupported, setTorch, frameRect, screenRectToVideo, grabFrame } from './camera.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -199,15 +200,20 @@ function setMode(m, fromStrip = false) {
   if (chip && fromStrip) chip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 }
 setMode(mode);
-$('heroStart').onclick = () => els.cameraInput.click();
 
-function openCamera() { els.cameraInput.click(); }
+/* ---------- starting a scan ---------- */
+
+function startScan(m = mode) {
+  setMode(m);
+  if (cameraSupported()) openCam();
+  else els.cameraInput.click();
+}
 function openGallery() {
-  els.galleryInput.multiple = mode !== 'photo';
+  els.galleryInput.multiple = MODES[mode].kind !== 'passport';
   els.galleryInput.click();
 }
 
-document.querySelectorAll('[data-action="camera"]').forEach((b) => { b.onclick = openCamera; });
+document.querySelectorAll('[data-action="camera"]').forEach((b) => { b.onclick = () => startScan(); });
 document.querySelectorAll('[data-action="gallery"]').forEach((b) => {
   b.onclick = () => {
     if (b.classList.contains('t-imgpdf')) setMode('paper');
@@ -216,49 +222,24 @@ document.querySelectorAll('[data-action="gallery"]').forEach((b) => {
 });
 document.querySelectorAll('[data-start]').forEach((b) => {
   b.onclick = () => {
-    setMode(b.dataset.start);
     const chip = document.querySelector(`.mode-chip[data-mode="${b.dataset.start}"]`);
     if (chip) chip.scrollIntoView({ inline: 'center', block: 'nearest' });
-    openCamera();
+    startScan(b.dataset.start);
   };
 });
+$('heroStart').onclick = () => startScan();
 
+// Phone camera (fallback when the in-app camera is not available) and imported pictures.
 els.cameraInput.onchange = async () => {
   const files = [...els.cameraInput.files];
   els.cameraInput.value = '';
-  if (!files.length) return;
-  const m = MODES[mode];
-  if (m.kind === 'id') return idFlow(files);
-  if (m.kind === 'passport') return passportFlow(files[0]);
-  if (m.kind === 'photo') return photoFlow(files[0]);
-  const added = await addFiles(files, m);
-  if (added.length === 1) openEditor(added[0], { scanMore: true, title: m.label, mode });
+  if (files.length) await importFiles(files);
 };
-
 els.galleryInput.onchange = async () => {
   const files = [...els.galleryInput.files];
   els.galleryInput.value = '';
-  if (!files.length) return;
-  const m = MODES[mode];
-  if (m.kind === 'id') return idFlow(files.slice(0, 2));
-  if (m.kind === 'passport') return passportFlow(files[0]);
-  if (m.kind === 'photo') return photoFlow(files[0]);
-  const added = await addFiles(files, m);
-  if (added.length) toast(`${added.length} picture${added.length > 1 ? 's' : ''} added. Tap a page to adjust it.`);
+  if (files.length) await importFiles(files);
 };
-
-/** Open the camera or the photo picker and wait for one picture (null if cancelled). */
-function pickFile(useCamera) {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    if (useCamera) input.setAttribute('capture', 'environment');
-    input.onchange = () => resolve(input.files[0] || null);
-    input.addEventListener('cancel', () => resolve(null));
-    input.click();
-  });
-}
 
 /** Simple question sheet. Resolves with the chosen action's value (null if dismissed). */
 function ask({ title, text = '', art = '', artStyle = '', actions }) {
@@ -282,88 +263,484 @@ function ask({ title, text = '', art = '', artStyle = '', actions }) {
   });
 }
 
-/** Load a picture into a temporary page and let the person crop it / pick a look. */
-async function editTemp(file, { autoCrop, filter, aspect = 0, ...opts }) {
-  busy(true, 'Opening picture…');
-  await nextFrame();
-  let page;
-  try {
-    const { blob, canvas } = await normalizeFile(file);
-    page = {
-      id: uid(), original: blob, rotation: 0,
-      quad: (autoCrop && detectDocument(canvas)) || FULL_QUAD, filter, aspect,
-    };
-  } catch (err) {
-    busy(false);
-    toast(err.message || 'Could not open that picture.', 5000);
-    return null;
-  }
-  busy(false);
-  return new Promise((resolve) => {
-    openEditor(page, { ...opts, onSave: (p) => resolve(p), onCancel: () => resolve(null) });
-  });
+/* ---------- batch of scans (shots) ---------- */
+
+let shots = [];
+let procChain = Promise.resolve();
+
+function shotLabel(i) {
+  const kind = MODES[mode].kind;
+  if (kind === 'id') return i === 0 ? 'Front' : 'Back';
+  if (kind === 'passport') return 'Photo page';
+  return String(i + 1);
 }
 
-/* ---------- ID card ---------- */
+function queueProcess(shot) {
+  shot.ready = (procChain = procChain.then(async () => {
+    if (!shots.includes(shot)) return;
+    await processPage(shot);
+    if (shot.thumbUrl) URL.revokeObjectURL(shot.thumbUrl);
+    shot.thumbUrl = URL.createObjectURL(shot.thumb);
+    if (!$('review').hidden) renderReview();
+  }).catch((err) => { console.error(err); shot.failed = true; }));
+  return shot.ready;
+}
 
-async function idFlow(files) {
-  const front = await editTemp(files[0], {
-    mode: 'id', autoCrop: true, filter: 'enhance', aspect: MODES.id.aspect, title: 'Front of the card', saveLabel: 'Next',
-  });
-  if (!front) return;
+function newShot(blob, quad) {
+  const m = MODES[mode];
+  return { id: uid(), original: blob, rotation: 0, quad, filter: m.filter, aspect: m.aspect || 0 };
+}
 
-  let back = null;
-  let nextFile = files[1] || null;
-  while (!back) {
-    if (!nextFile) {
-      const choice = await ask({
-        title: 'Now the back side',
-        text: 'Turn the card over and scan the other side.',
-        art: 'id',
-        actions: [
-          { label: 'Scan back side', value: 'camera', icon: 'camera', style: 'primary' },
-          { label: 'Pick from photos', value: 'gallery', icon: 'image' },
-          { label: 'Front side only', value: 'skip', style: 'ghost' },
-        ],
-      });
-      if (!choice || choice === 'skip') break;
-      nextFile = await pickFile(choice === 'camera');
-      if (!nextFile) continue;
-    }
-    back = await editTemp(nextFile, {
-      mode: 'id', autoCrop: true, filter: front.filter, aspect: MODES.id.aspect, title: 'Back of the card', saveLabel: 'Done',
-    });
-    nextFile = null;
-    if (!back) {
-      const again = await ask({
-        title: 'Skip the back side?',
-        actions: [
-          { label: 'Try the back side again', value: 'retry', style: 'primary' },
-          { label: 'Front side only', value: 'skip', style: 'ghost' },
-        ],
-      });
-      if (again !== 'retry') break;
+function polyArea(q) {
+  let a = 0;
+  for (let i = 0; i < q.length; i++) { const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % q.length]; a += x1 * y2 - x2 * y1; }
+  return Math.abs(a) / 2;
+}
+
+/** Use the detected page edges only if they agree with where the person placed it. */
+function pickQuad(detected, frameQuad) {
+  if (!detected) return frameQuad;
+  const xs = detected.map((p) => p[0]), ys = detected.map((p) => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const [f0, , f2] = frameQuad;
+  const inside = cx > f0[0] && cx < f2[0] && cy > f0[1] && cy < f2[1];
+  const ratio = polyArea(detected) / Math.max(1e-6, polyArea(frameQuad));
+  return inside && ratio > 0.3 && ratio < 1.8 ? detected : frameQuad;
+}
+
+async function importFiles(files) {
+  const m = MODES[mode];
+  if (m.kind === 'id') files = files.slice(0, Math.max(0, 2 - shots.length));
+  if (m.kind === 'passport') { shots = []; files = files.slice(0, 1); }
+  for (let i = 0; i < files.length; i++) {
+    busy(true, files.length > 1 ? `Opening picture ${i + 1} of ${files.length}…` : 'Opening picture…');
+    await nextFrame();
+    try {
+      const { blob, canvas } = await normalizeFile(files[i]);
+      const shot = newShot(blob, (m.autoCrop && detectDocument(canvas)) || FULL_QUAD);
+      shots.push(shot);
+      queueProcess(shot);
+    } catch (err) {
+      console.error(err);
+      toast(err.message || 'Could not open that picture.', 5000);
     }
   }
+  busy(false);
+  if (!$('cam').hidden) closeCam();
+  if (shots.length) openReview();
+}
 
-  busy(true, 'Putting the card on a page…');
-  await nextFrame();
+/* ---------- in-app camera ---------- */
+
+const GHOSTS = {
+  a4: '<svg viewBox="0 0 210 297" preserveAspectRatio="none"><path class="g" d="M24 34h90M24 58h162M24 74h162M24 90h150M24 114h162M24 130h162M24 146h120M24 170h162M24 186h162M24 202h140M24 250h70M140 250h46"/></svg>',
+  paper: '<svg viewBox="0 0 300 400" preserveAspectRatio="none"><path class="g" d="M40 70c40-8 120-10 200-4M40 110c50-6 150-6 220 0M40 150c60-4 120-4 180 0M40 190c50-6 150-6 210 0M40 230c40-4 100-4 150 0"/></svg>',
+  idFront: '<svg viewBox="0 0 856 540" preserveAspectRatio="none"><path class="g" d="M40 90h776"/><rect class="gf" x="60" y="140" width="220" height="300" rx="18"/><circle class="g" cx="170" cy="250" r="48"/><path class="g" d="M95 410c16-56 50-84 75-84s59 28 75 84"/><path class="g" d="M330 175h300M330 245h420M330 315h360M330 385h260"/><text class="gt" x="60" y="70">FRONT</text></svg>',
+  idBack: '<svg viewBox="0 0 856 540" preserveAspectRatio="none"><rect class="gf" x="0" y="60" width="856" height="100"/><path class="g" d="M60 230h500M60 290h420M60 350h460"/><path class="g" d="M600 420v70M616 420v70M628 420v70M648 420v70M660 420v70M676 420v70M700 420v70M712 420v70M730 420v70M748 420v70M766 420v70M790 420v70"/><text class="gt" x="60" y="40">BACK</text></svg>',
+  passport: '<svg viewBox="0 0 1250 880" preserveAspectRatio="none"><rect class="gf" x="70" y="170" width="300" height="390" rx="16"/><circle class="g" cx="220" cy="320" r="62"/><path class="g" d="M120 520c20-70 60-100 100-100s80 30 100 100"/><path class="g" d="M430 200h560M430 270h420M430 340h500M430 410h380M430 480h460"/><path class="g" d="M70 690h1110M70 780h1110" stroke-dasharray="26 18"/><text class="gt" x="70" y="120">PHOTO PAGE</text><text class="gt" x="70" y="660">CODE LINES AT THE BOTTOM</text></svg>',
+  receipt: '<svg viewBox="0 0 400 1000" preserveAspectRatio="none"><path class="g" d="M0 30l25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20M0 970l25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20 25 20 25 -20"/><path class="g" d="M120 110h160M60 200h280M60 260h200M60 320h280M60 380h220M60 440h280M60 500h180M60 560h280"/><path class="g" d="M60 680h280" stroke-width="5"/><path class="g" d="M120 820h160M110 870h180"/></svg>',
+  photo: '<svg viewBox="0 0 300 300" preserveAspectRatio="none"><path class="g" d="M100 0v300M200 0v300M0 100h300M0 200h300" opacity=".6"/></svg>',
+};
+
+const GUIDES = {
+  a4: { aspect: 210 / 297, tip: 'Fit the whole page inside the frame' },
+  paper: { aspect: 3 / 4, fill: 0.92, tip: 'Fit the whole paper inside the frame' },
+  id: { aspect: 85.6 / 54, tips: ['Front side: place the card inside the frame', 'Now turn the card over: back side'] },
+  passport: { aspect: 125 / 88, upper: true, tip: 'Open at the photo page. Photo page inside the frame' },
+  receipt: { aspect: 0.4, fill: 0.92, tip: 'Smooth it flat and fit it in the tall frame' },
+  photo: { free: true, tip: 'Take as many photos as you like' },
+};
+
+/* Small illustrations for the "how to scan" steps (78 x 62). */
+const TA = {
+  table: (inner) => `<svg viewBox="0 0 78 62"><rect class="ta-table" x="2" y="6" width="74" height="50" rx="8"/>${inner}</svg>`,
+  a4: '<rect class="ta-paper" x="27" y="11" width="24" height="34" rx="2"/><path class="ta-ink" d="M31 18h16M31 23h16M31 28h12"/>',
+  card: '<rect class="ta-paper" x="20" y="18" width="38" height="24" rx="3"/><rect class="ta-fill" x="24" y="23" width="9" height="12" rx="1.5"/><path class="ta-ink" d="M37 25h16M37 30h12M37 35h14"/>',
+  receipt: '<path class="ta-paper" d="M32 9h14v40l-2.3-1.6-2.4 1.6-2.3-1.6-2.4 1.6-2.3-1.6-2.3 1.6z"/><path class="ta-ink" d="M35 16h8M35 21h8M35 26h6"/>',
+  phone: (inner) => `<svg viewBox="0 0 78 62">${inner}<rect class="ta-phone" x="22" y="2" width="34" height="58" rx="6" fill-opacity=".25"/><path class="ta-accent" d="M28 14v-4h4M50 10h-4v4M28 48v4h4M50 52h-4v-4"/></svg>`,
+  frame: (inner) => `<svg viewBox="0 0 78 62">${inner}<path class="ta-accent" d="M8 16V8h8M70 8h-8v8M8 46v8h8M70 54h-8v-8"/></svg>`,
+  passportOpen: '<svg viewBox="0 0 78 62"><g class="pp-inner"><rect class="ta-dark" x="20" y="6" width="38" height="25" rx="3" opacity=".55"/></g><rect class="ta-paper" x="20" y="31" width="38" height="25" rx="3"/><g class="pp-inner"><rect class="ta-fill" x="24" y="35" width="10" height="13" rx="1.5"/><path class="ta-ink" d="M38 37h15M38 42h11M24 52h30"/></g><g class="pp-cover"><rect class="ta-dark" x="20" y="31" width="38" height="25" rx="3"/><circle class="ta-gold" cx="39" cy="43" r="5"/></g><path d="M18 31h42" stroke="#f5d48b" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  press: '<svg viewBox="0 0 78 62"><rect class="ta-table" x="2" y="6" width="74" height="50" rx="8"/><rect class="ta-paper" x="16" y="16" width="46" height="32" rx="3"/><rect class="ta-fill" x="20" y="21" width="11" height="14" rx="1.5"/><path class="ta-ink" d="M35 23h22M35 28h16M20 42h38"/><path class="ta-accent" d="M10 32h-6M8 29l-3 3 3 3M68 32h6M70 29l3 3-3 3"/></svg>',
+  ppFrame: '<rect class="ta-paper" x="18" y="16" width="42" height="30" rx="3"/><rect class="ta-fill" x="22" y="21" width="11" height="14" rx="1.5"/><path class="ta-ink" d="M37 23h18M37 28h14M22 41h34"/>',
+  turn: '<svg viewBox="0 0 78 62"><rect class="ta-paper" x="8" y="20" width="28" height="18" rx="3"/><rect class="ta-fill" x="11" y="24" width="7" height="9" rx="1"/><rect class="ta-paper" x="44" y="20" width="28" height="18" rx="3"/><rect class="ta-dark" x="44" y="24" width="28" height="5" opacity=".7"/><path class="ta-accent" d="M22 14c8-8 26-8 34 0M52 10l4 4-5 2"/></svg>',
+  smooth: '<svg viewBox="0 0 78 62"><path class="ta-paper" d="M32 6h14v48l-2.3-1.6-2.4 1.6-2.3-1.6-2.4 1.6-2.3-1.6-2.3 1.6z"/><path class="ta-ink" d="M35 14h8M35 19h8M35 24h6M35 30h8"/><path class="ta-accent" d="M24 30h-14M14 26l-4 4 4 4M54 30h14M64 26l4 4-4 4"/></svg>',
+  parts: '<svg viewBox="0 0 78 62"><path class="ta-paper" d="M16 6h14v50H16z"/><path class="ta-paper" d="M48 6h14v50H48z"/><path class="ta-ink" d="M19 14h8M19 20h8M19 26h6M51 14h8M51 20h8M51 26h6"/><path class="ta-accent" d="M34 31h10M41 28l3 3-3 3"/></svg>',
+  many: '<svg viewBox="0 0 78 62"><rect class="ta-paper" x="30" y="10" width="30" height="40" rx="3" transform="rotate(8 45 30)"/><rect class="ta-paper" x="24" y="12" width="30" height="40" rx="3"/><rect class="ta-paper" x="18" y="14" width="30" height="40" rx="3" transform="rotate(-6 33 34)"/><circle class="ta-green" cx="56" cy="14" r="8"/><path d="M52.5 14l2.5 2.5 4.5-4.5" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+  filters: '<svg viewBox="0 0 78 62"><circle cx="28" cy="26" r="13" fill="#ffc65a" opacity=".85"/><circle cx="50" cy="26" r="13" fill="#5ab7ff" opacity=".75"/><circle cx="39" cy="42" r="13" fill="#ff7e9d" opacity=".7"/></svg>',
+  send: '<svg viewBox="0 0 78 62"><rect class="ta-phone" x="8" y="10" width="20" height="38" rx="4"/><rect x="42" y="14" width="30" height="22" rx="3" fill="#1b1f2e" stroke="#5b6280" stroke-width="1.5"/><path d="M50 42h14M57 36v6" stroke="#5b6280" stroke-width="1.5"/><path class="ta-accent" d="M30 29h10M37 26l3 3-3 3"/></svg>',
+};
+
+const TIPS = {
+  a4: [
+    [TA.table(TA.a4), 'Lay the page flat', 'A dark, plain table works best. Good light, no shadows.'],
+    [TA.phone(TA.a4), 'Hold the phone straight above it', 'Keep it parallel to the page so text stays straight.'],
+    [TA.frame(TA.a4), 'Fit the page in the frame', 'Tap the white button. Keep going for more pages, then tap Review.'],
+  ],
+  paper: [
+    [TA.table(TA.a4), 'Lay the paper flat', 'Any size: notes, letters, forms or drawings.'],
+    [TA.phone(TA.a4), 'Hold the phone above it', 'The app finds the edges and straightens it for you.'],
+    [TA.frame(TA.a4), 'Take one photo per page', 'Take as many as you need, then tap Review.'],
+  ],
+  id: [
+    [TA.table(TA.card), 'Put the card on a dark surface', 'The edges stand out better on a dark, plain table.'],
+    [TA.frame(TA.card), 'Front side first', 'Fit the card inside the frame. Avoid glare from lights.'],
+    [TA.turn, 'Turn it over for the back', 'Both sides end up on one page, at real size.'],
+  ],
+  passport: [
+    [TA.passportOpen, 'Open the passport', 'Open it at the page with your photo and personal details.'],
+    [TA.press, 'Lay it flat', 'Press the edges with your fingers, away from the text and the photo.'],
+    [TA.frame(TA.ppFrame), 'Photo page in the frame', 'Photo on the left, the code lines at the bottom.'],
+  ],
+  receipt: [
+    [TA.smooth, 'Smooth it flat', 'Flatten folds so the text is easy to read.'],
+    [TA.frame(TA.receipt), 'Fit it in the tall frame', 'Hold the phone straight above the receipt.'],
+    [TA.parts, 'Long receipt?', 'Take it in parts, one after another. They become pages.'],
+  ],
+  photo: [
+    [TA.many, 'Take as many as you like', 'Every photo is kept until you tap Review.'],
+    [TA.filters, 'Pick a look', 'Choose a filter for each photo, or one for all at once.'],
+    [TA.send, 'Save or send', 'Save to your Photos, share them or send them to your PC.'],
+  ],
+};
+
+const cam = { step: 0, frame: null, busy: false, torch: false };
+
+$('camModes').replaceChildren(...Object.entries(MODES).map(([k, m]) => {
+  const b = document.createElement('button');
+  b.dataset.camMode = k;
+  b.setAttribute('role', 'radio');
+  b.textContent = m.chip;
+  b.onclick = () => {
+    if (shots.length) return;
+    setMode(k);
+    cam.step = 0;
+    updateCamUI();
+    b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    maybeShowTips();
+  };
+  return b;
+}));
+
+async function openCam() {
+  const camEl = $('cam');
+  camEl.hidden = false;
+  els.toast.hidden = true;
+  document.body.style.overflow = 'hidden';
+  $('camError').hidden = true;
+  cam.step = MODES[mode].kind === 'id' ? Math.min(shots.length, 1) : 0;
+  updateCamUI();
   try {
-    const page = await addComposedPage(await composeIdPage(front, back), 'id', 'ID card');
-    busy(false);
-    await offerSave(page, 'ID card added',
-      back ? 'Both sides are on one page, at real size for printing.' : 'The card is on a page, at real size for printing.', 'id');
+    await startCamera($('camVideo'));
+    $('camTorch').hidden = !torchSupported();
+    cam.torch = false;
+    $('camTorch').classList.remove('on');
+    layoutGuide();
+    maybeShowTips();
+  } catch (err) {
+    console.warn(err);
+    const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+    $('camErrorText').textContent = denied
+      ? 'Camera access was not allowed. You can allow it in your browser settings, or use the phone camera instead.'
+      : 'This device or browser could not start the camera here. You can use the phone camera instead.';
+    $('camError').hidden = false;
+  }
+}
+
+function closeCam() {
+  stopCamera($('camVideo'));
+  $('cam').hidden = true;
+  $('camTips').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function updateCamUI() {
+  const m = MODES[mode];
+  $('camTitle').textContent = m.label;
+  const kind = m.kind;
+  $('camStep').textContent = kind === 'id' ? (cam.step === 0 ? 'Front side · 1 of 2' : 'Back side · 2 of 2')
+    : shots.length ? `${shots.length} taken` : '';
+  $('camSkip').hidden = !(kind === 'id' && cam.step === 1);
+  document.querySelectorAll('[data-cam-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.camMode === mode)));
+  $('camModes').classList.toggle('locked', shots.length > 0);
+  const g = GUIDES[mode];
+  $('camTip').textContent = g.tips ? g.tips[cam.step] : g.tip;
+  const ghost = mode === 'id' ? (cam.step === 0 ? GHOSTS.idFront : GHOSTS.idBack) : GHOSTS[mode];
+  $('camGhost').innerHTML = ghost;
+  // stack
+  const last = shots[shots.length - 1];
+  $('camStack').disabled = !shots.length;
+  $('camCount').hidden = !shots.length;
+  $('camCount').textContent = shots.length;
+  $('camStackImg').style.backgroundImage = last && last.preview ? `url(${last.preview})` : '';
+  layoutGuide();
+}
+
+function layoutGuide() {
+  const camEl = $('cam');
+  if (camEl.hidden) return;
+  const W = camEl.clientWidth, H = camEl.clientHeight;
+  const topH = document.querySelector('.cam-top').offsetHeight;
+  const bottomH = document.querySelector('.cam-bottom').offsetHeight;
+  const g = GUIDES[mode];
+  const tipH = 54;
+  const area = { x: 0, y: topH + 4, w: W, h: H - topH - bottomH - tipH - 8 };
+  const frameEl = $('camFrame');
+  const upper = $('camUpper');
+  let r;
+  if (g.free) {
+    r = { x: 14, y: area.y, w: W - 28, h: area.h };
+    frameEl.classList.add('free');
+  } else {
+    frameEl.classList.remove('free');
+    if (g.upper) {
+      // Opened passport: other page above, photo page (in the frame) below.
+      const a2 = { ...area, y: area.y + area.h * 0.3, h: area.h * 0.7 };
+      r = frameRect(g.aspect, a2, g.fill || 0.86);
+      const uh = Math.min(r.h, r.y - area.y);
+      Object.assign(upper.style, { left: `${r.x}px`, top: `${r.y - uh}px`, width: `${r.w}px`, height: `${uh}px` });
+      upper.hidden = uh < 30;
+    } else {
+      r = frameRect(g.aspect, area, g.fill || 0.86);
+    }
+  }
+  if (!g.upper) upper.hidden = true;
+  Object.assign(frameEl.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  cam.frame = r;
+  $('camTip').style.top = `${r.y + r.h + 12}px`;
+}
+window.addEventListener('resize', () => layoutGuide());
+
+function maybeShowTips(force = false) {
+  const key = `tips-${mode}`;
+  if (!force && localStorage.getItem(key)) return;
+  $('tipsTitle').textContent = MODES[mode].label;
+  $('tipsSteps').replaceChildren(...TIPS[mode].map(([art, title, text], i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="tip-art">${art}</span><span class="tip-text"><span class="tip-n">Step ${i + 1}</span><b></b><small></small></span>`;
+    li.querySelector('b').textContent = title;
+    li.querySelector('small').textContent = text;
+    return li;
+  }));
+  $('camTips').hidden = false;
+  $('tipsOk').onclick = () => { localStorage.setItem(key, '1'); $('camTips').hidden = true; };
+}
+$('camHelp').onclick = () => maybeShowTips(true);
+
+$('camTorch').onclick = async () => {
+  cam.torch = !cam.torch;
+  const ok = await setTorch(cam.torch);
+  if (!ok) cam.torch = false;
+  $('camTorch').classList.toggle('on', cam.torch);
+};
+
+$('camShutter').onclick = async () => {
+  if (cam.busy) return;
+  const video = $('camVideo');
+  if (!video.videoWidth) return;
+  cam.busy = true;
+  $('camShutter').disabled = true;
+  const flash = $('camFlash');
+  flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+  try {
+    const canvas = await grabFrame(video);
+    const g = GUIDES[mode];
+    let quad;
+    if (g.free) {
+      quad = screenRectToVideo({ x: 0, y: 0, w: video.clientWidth, h: video.clientHeight }, video);
+    } else {
+      quad = pickQuad(detectDocument(canvas), screenRectToVideo(cam.frame, video));
+    }
+    const blob = await toBlob(canvas, 'image/jpeg', 0.92);
+    const shot = newShot(blob, quad);
+    const t = makeCanvas(120, 120 * canvas.height / canvas.width);
+    t.getContext('2d').drawImage(canvas, 0, 0, t.width, t.height);
+    shot.preview = t.toDataURL('image/jpeg', 0.7);
+    shots.push(shot);
+    queueProcess(shot);
+    const img = $('camStackImg');
+    img.classList.remove('pop'); void img.offsetWidth; img.classList.add('pop');
+    if (navigator.vibrate) navigator.vibrate(15);
+    const kind = MODES[mode].kind;
+    if (kind === 'id' && shots.length === 1) { cam.step = 1; updateCamUI(); }
+    else if (kind === 'id' || kind === 'passport') { closeCam(); openReview(); }
+    else updateCamUI();
   } catch (err) {
     console.error(err);
-    toast(err.message || 'Could not create the ID card page.', 5000);
+    toast('Could not take the picture. Try again.');
+  } finally {
+    cam.busy = false;
+    $('camShutter').disabled = false;
+  }
+};
+
+$('camSkip').onclick = () => { closeCam(); openReview(); };
+$('camStack').onclick = () => { if (shots.length) { closeCam(); openReview(); } };
+$('camImport').onclick = () => openGallery();
+$('camClose').onclick = async () => {
+  if (!shots.length) { closeCam(); return; }
+  closeCam();
+  openReview();
+};
+$('camUseNative').onclick = () => { closeCam(); els.cameraInput.click(); };
+$('camErrImport').onclick = () => { openGallery(); };
+$('camErrClose').onclick = () => { closeCam(); if (shots.length) openReview(); };
+
+/* ---------- review ---------- */
+
+function reviewFilters() { return MODES[mode].kind === 'photo' ? PHOTO_FILTERS : FILTERS; }
+
+function openReview() {
+  $('review').hidden = false;
+  document.body.style.overflow = 'hidden';
+  renderReview();
+}
+
+function closeReview() {
+  $('review').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function renderReview() {
+  const m = MODES[mode];
+  const n = shots.length;
+  $('revTitle').textContent = m.label;
+  $('revSub').textContent = m.kind === 'id' ? (n === 2 ? 'Front and back' : 'Front side')
+    : `${n} ${m.kind === 'photo' ? 'photo' : 'scan'}${n === 1 ? '' : 's'}`;
+  $('revMore').style.visibility = m.kind === 'passport' || (m.kind === 'id' && n >= 2) ? 'hidden' : '';
+  $('revMore').lastChild.textContent = m.kind === 'id' ? 'Back side' : 'More';
+  const doneLabel = {
+    pages: `Add ${n} page${n === 1 ? '' : 's'}`,
+    photo: `Save ${n} photo${n === 1 ? '' : 's'}`,
+    id: 'Create ID card page',
+    passport: 'Create passport page',
+  }[m.kind];
+  $('revDone').querySelector('span').textContent = doneLabel;
+  $('revDone').disabled = !n;
+
+  $('revList').replaceChildren(...shots.map((shot, i) => {
+    const li = document.createElement('li');
+    li.className = 'rev-item';
+    li.innerHTML = `
+      <button class="rev-thumb" aria-label="Edit">${shot.thumbUrl ? '' : '<div class="spinner"></div>'}<span class="rev-badge"></span></button>
+      <div class="rev-actions">
+        <button class="edit">${icon('edit')}Edit</button>
+        <button class="del" aria-label="Remove">${icon('trash')}</button>
+      </div>`;
+    li.querySelector('.rev-badge').textContent = shotLabel(i);
+    if (shot.thumbUrl) li.querySelector('.rev-thumb').style.backgroundImage = `url(${shot.thumbUrl})`;
+    const edit = async () => {
+      busy(true, 'Opening…');
+      await shot.ready;
+      busy(false);
+      openEditor(shot, {
+        mode, title: `${m.label} · ${shotLabel(i)}`, saveLabel: 'Done',
+        onSave: (p) => {
+          if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
+          p.thumbUrl = URL.createObjectURL(p.thumb);
+          renderReview();
+        },
+      });
+    };
+    li.querySelector('.rev-thumb').onclick = edit;
+    li.querySelector('.edit').onclick = edit;
+    li.querySelector('.del').onclick = () => {
+      shots = shots.filter((x) => x !== shot);
+      if (shot.thumbUrl) URL.revokeObjectURL(shot.thumbUrl);
+      renderReview();
+    };
+    return li;
+  }));
+
+  const filters = reviewFilters();
+  const allSame = n && shots.every((x) => x.filter === shots[0].filter) ? shots[0].filter : null;
+  $('revFilters').replaceChildren(...filters.map((f) => {
+    const b = document.createElement('button');
+    b.textContent = f.label;
+    b.classList.toggle('active', f.id === allSame);
+    b.onclick = () => {
+      shots.forEach((x) => { if (x.filter !== f.id) { x.filter = f.id; x.thumbUrl = null; queueProcess(x); } });
+      renderReview();
+    };
+    return b;
+  }));
+}
+
+$('revBack').onclick = async () => {
+  if (shots.length) {
+    const ok = await ask({
+      title: `Discard ${shots.length === 1 ? 'this scan' : `these ${shots.length} scans`}?`,
+      text: 'They have not been saved yet.', art: 'trash', artStyle: 'danger',
+      actions: [{ label: 'Discard', value: true, style: 'primary' }, { label: 'Keep editing', value: false, style: 'ghost' }],
+    });
+    if (!ok) return;
+  }
+  shots.forEach((x) => x.thumbUrl && URL.revokeObjectURL(x.thumbUrl));
+  shots = [];
+  closeReview();
+};
+
+$('revMore').onclick = () => {
+  closeReview();
+  if (cameraSupported()) openCam(); else els.cameraInput.click();
+};
+
+$('revDone').onclick = async () => {
+  if (!shots.length) return;
+  const m = MODES[mode];
+  busy(true, 'Finishing…');
+  try {
+    await Promise.all(shots.map((x) => x.ready));
+    const list = shots.filter((x) => x.processed);
+    if (m.kind === 'pages') {
+      if (!pages.length && !els.docName.value) els.docName.value = defaultName();
+      for (const x of list) {
+        const page = {
+          id: uid(), order: pages.length, original: x.original, rotation: x.rotation, quad: x.quad,
+          filter: x.filter, aspect: x.aspect, processed: x.processed, width: x.width, height: x.height,
+          thumb: x.thumb, created: Date.now(),
+        };
+        pages.push(page);
+        await store.put(page);
+      }
+      finishBatch();
+      render();
+      busy(false);
+      toast(`${list.length} page${list.length === 1 ? '' : 's'} added. Save them below as PDF, Word or pictures.`, 4000);
+      els.docSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (m.kind === 'photo') {
+      const stamp = defaultName().slice(5);
+      const files = list.map((x, i) => new File([x.processed], `Photo ${stamp}${list.length > 1 ? ` (${i + 1})` : ''}.jpg`, { type: 'image/jpeg' }));
+      const download = files.length > 1
+        ? new File([makeZip(await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))))], `Photos ${stamp}.zip`, { type: 'application/zip' })
+        : files[0];
+      finishBatch();
+      busy(false);
+      showSheet(files.length > 1 ? `${files.length} photos ready` : 'Photo ready', files, download);
+    } else if (m.kind === 'id') {
+      const page = await addComposedPage(await composeRealSize(list.slice(0, 2), 85.6, 54), 'id', 'ID card');
+      finishBatch();
+      busy(false);
+      await offerSave(page, 'ID card added',
+        list.length > 1 ? 'Both sides are on one page, at real size for printing.' : 'The card is on a page, at real size for printing.', 'id');
+    } else if (m.kind === 'passport') {
+      // ID-3 size (passport photo page): 125 x 88 mm.
+      const page = await addComposedPage(await composeRealSize(list.slice(0, 1), 125, 88), 'passport', 'Passport');
+      finishBatch();
+      busy(false);
+      await offerSave(page, 'Passport added', 'The photo page is on an A4 page at real size, ready to print or send.', 'passport');
+    }
+  } catch (err) {
+    console.error(err);
+    toast(err.message || 'Something went wrong.', 5000);
   } finally {
     busy(false);
   }
-}
+};
 
-/** A4 page (200 dpi) with the card sides at their real size (85.6 × 54 mm). */
-function composeIdPage(front, back) {
-  return composeRealSize([front, back].filter(Boolean), 85.6, 54);
+function finishBatch() {
+  shots.forEach((x) => x.thumbUrl && URL.revokeObjectURL(x.thumbUrl));
+  shots = [];
+  closeReview();
 }
 
 /** Place scanned items on a white A4 page at their real size in millimetres. */
@@ -409,41 +786,6 @@ async function offerSave(page, title, text, art) {
     ],
   });
   if (next === 'pdf' || next === 'images') await exportAs(next, [page]);
-}
-
-/* ---------- Passport ---------- */
-
-async function passportFlow(file) {
-  const scan = await editTemp(file, {
-    mode: 'passport', autoCrop: true, filter: 'enhance', aspect: MODES.passport.aspect,
-    title: 'Passport photo page', saveLabel: 'Done',
-  });
-  if (!scan) return;
-  busy(true, 'Putting the passport on a page…');
-  await nextFrame();
-  try {
-    // ID-3 size (passport data page): 125 × 88 mm.
-    const page = await addComposedPage(await composeRealSize([scan], 125, 88), 'passport', 'Passport');
-    busy(false);
-    await offerSave(page, 'Passport added', 'The photo page is on an A4 page at real size, ready to print or send.', 'passport');
-  } catch (err) {
-    console.error(err);
-    toast(err.message || 'Could not create the passport page.', 5000);
-  } finally {
-    busy(false);
-  }
-}
-
-/* ---------- Photo with filters ---------- */
-
-async function photoFlow(file) {
-  const photo = await editTemp(file, {
-    mode: 'photo', autoCrop: false, filter: 'p-auto', title: 'Photo', saveLabel: 'Save', startTab: 'look',
-  });
-  if (!photo) return;
-  const name = `Photo ${defaultName().slice(5)}.jpg`;
-  const f = new File([photo.processed], name, { type: 'image/jpeg' });
-  showSheet('Photo ready', [f], f);
 }
 
 async function addFiles(files, { autoCrop, filter, aspect }) {
@@ -759,7 +1101,7 @@ $('edSave').onclick = async () => {
           { label: 'Done', value: 'done', style: 'ghost' },
         ],
       });
-      if (next === 'more') openCamera();
+      if (next === 'more') startScan();
     }
   } catch (err) {
     console.error(err);

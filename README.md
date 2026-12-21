@@ -3,6 +3,8 @@
 A document scanner and converter that runs in the browser. It works on iPhone, Android (Samsung) and PC, and installs to the home screen like an app.
 
 - **Scan:** take a photo or pick pictures. The page edges are found automatically, and you can drag the corners to adjust.
+- **Scanning camera built in:** a live camera view with a frame shaped like what you scan (A4 page, ID card, opened passport, long receipt), on-screen hints, a short step-by-step guide for each type (the ? button) and a flashlight on phones that support it. If the camera can't start, the phone's own camera is used instead.
+- **Many scans at once:** keep tapping the shutter, then tap Review to crop, change the look of one scan or all of them, remove or add more before saving.
 - **Pick what you're scanning** (cards on the home screen, or the strip above the camera button):
   - **A4 document:** pages straightened to an exact A4 shape, sharp black text.
   - **Any paper:** notes, letters or any size of paper, keeping its own shape.

@@ -49,6 +49,9 @@
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
     <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></symbol>
+    <symbol id="i-flash" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.3-2.5 3.8M12 17.2v.1"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   </svg>
 
@@ -203,6 +206,82 @@
     <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
     <input id="galleryInput" type="file" accept="image/*" multiple hidden>
   </nav>
+
+  <!-- In-app camera -->
+  <div id="cam" class="cam" hidden role="dialog" aria-modal="true" aria-label="Camera">
+    <video id="camVideo" playsinline muted></video>
+    <div class="cam-layer" aria-hidden="true">
+      <div id="camUpper" class="cam-upper" hidden><span>Other page</span></div>
+      <div id="camFrame" class="cam-frame">
+        <i class="cc tl"></i><i class="cc tr"></i><i class="cc bl"></i><i class="cc br"></i>
+        <div id="camGhost" class="cam-ghost"></div>
+        <div class="cam-scanline"></div>
+      </div>
+    </div>
+    <div class="cam-top">
+      <button id="camClose" class="cam-icon" aria-label="Close camera"><svg class="ic"><use href="#i-close"/></svg></button>
+      <div class="cam-title"><b id="camTitle">A4 document</b><span id="camStep"></span></div>
+      <div class="cam-top-right">
+        <button id="camTorch" class="cam-icon" aria-label="Flashlight" hidden><svg class="ic"><use href="#i-flash"/></svg></button>
+        <button id="camHelp" class="cam-icon" aria-label="How to scan"><svg class="ic"><use href="#i-help"/></svg></button>
+      </div>
+    </div>
+    <div id="camTip" class="cam-tip"></div>
+    <div class="cam-bottom">
+      <button id="camSkip" class="cam-skip" hidden>Skip back side</button>
+      <div id="camModes" class="cam-modes"></div>
+      <div class="cam-controls">
+        <button id="camStack" class="cam-stack" aria-label="Review scans" disabled>
+          <span id="camStackImg" class="stack-img"></span>
+          <span id="camCount" class="stack-count" hidden>0</span>
+          <span class="stack-label">Review</span>
+        </button>
+        <button id="camShutter" class="cam-shutter" aria-label="Take picture"><span></span></button>
+        <button id="camImport" class="cam-side" aria-label="Import pictures">
+          <span class="side-icon"><svg class="ic"><use href="#i-image"/></svg></span><span class="stack-label">Import</span>
+        </button>
+      </div>
+    </div>
+    <div id="camFlash" class="cam-flash"></div>
+
+    <div id="camTips" class="cam-tips" hidden>
+      <div class="tips-card">
+        <div class="tips-head"><span class="eyebrow-dark" id="tipsKicker">How to scan</span><h2 id="tipsTitle">A4 document</h2></div>
+        <ol id="tipsSteps" class="tips-steps"></ol>
+        <button id="tipsOk" class="btn primary big full">Got it</button>
+      </div>
+    </div>
+
+    <div id="camError" class="cam-tips" hidden>
+      <div class="tips-card">
+        <div class="tips-head"><h2>Camera not available</h2></div>
+        <p id="camErrorText" class="muted"></p>
+        <div class="sheet-actions">
+          <button id="camUseNative" class="btn primary big"><svg class="ic"><use href="#i-camera"/></svg>Use the phone camera</button>
+          <button id="camErrImport" class="btn soft big"><svg class="ic"><use href="#i-image"/></svg>Import pictures</button>
+          <button id="camErrClose" class="btn ghost">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review a batch of scans -->
+  <div id="review" class="review" hidden role="dialog" aria-modal="true" aria-label="Review scans">
+    <div class="review-top">
+      <button id="revBack" class="btn ghost small">Discard</button>
+      <div class="review-title"><b id="revTitle">Review</b><span id="revSub"></span></div>
+      <button id="revMore" class="btn soft small"><svg class="ic"><use href="#i-plus"/></svg>More</button>
+    </div>
+    <p class="rev-hint" id="revHint">Tap a scan to crop it or change its look.</p>
+    <ol id="revList" class="rev-list"></ol>
+    <div class="review-bottom">
+      <div class="rev-all">
+        <span class="rev-all-label"><svg class="ic"><use href="#i-layers"/></svg>Look for all</span>
+        <div id="revFilters" class="rev-filters"></div>
+      </div>
+      <button id="revDone" class="btn primary big full"><svg class="ic"><use href="#i-check"/></svg><span>Done</span></button>
+    </div>
+  </div>
 
   <!-- Page editor -->
   <div id="editor" class="editor" hidden role="dialog" aria-modal="true" aria-label="Edit page">
