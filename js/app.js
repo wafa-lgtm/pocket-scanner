@@ -6,6 +6,11 @@ import {
 import { makePdf } from './pdf.js';
 import { makeDocx } from './docx.js';
 import { makeZip } from './zip.js';
+import {
+  initLink, myCode, formatCode, myName, setMyName, linkedDevices, forgetDevice, linkUrl,
+  linkWith, sendFiles, setAcceptNewLinks, scanQr,
+} from './link.js';
+import qrcode from '../vendor/qrcode.mjs';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -15,7 +20,7 @@ const els = {
   editor: $('editor'), stage: $('stage'), stageCanvas: $('stageCanvas'), stageBusy: $('stageBusy'),
   filterList: $('filterList'), edHint: $('edHint'),
   sheet: $('sheet'), sheetTitle: $('sheetTitle'), sheetInfo: $('sheetInfo'), sheetHelp: $('sheetHelp'),
-  shareBtn: $('shareBtn'), downloadBtn: $('downloadBtn'),
+  shareBtn: $('shareBtn'), downloadBtn: $('downloadBtn'), sendTo: $('sendTo'),
   toast: $('toast'), busy: $('busy'), busyText: $('busyText'),
 };
 
@@ -468,8 +473,7 @@ async function exportAs(kind) {
         : files[0];
       label = files.length > 1 ? `${files.length} pictures` : 'Picture';
     }
-    pending = { files, download };
-    showSheet(label, files, download);
+    showSheet(`${label} ready`, files, download);
   } catch (err) {
     console.error(err);
     toast(err.message || 'Could not create the file.');
@@ -478,22 +482,58 @@ async function exportAs(kind) {
   }
 }
 
-function showSheet(label, files, download) {
+function showSheet(label, files, download, note = '') {
+  pending = { files, download };
   const total = files.reduce((s, f) => s + f.size, 0);
-  els.sheetTitle.textContent = `${label} ready`;
-  els.sheetInfo.textContent = files.length > 1
+  els.sheetTitle.textContent = label;
+  els.sheetInfo.textContent = (files.length > 1
     ? `${files.length} files · ${formatSize(total)}`
-    : `${files[0].name} · ${formatSize(total)}`;
+    : `${files[0].name} · ${formatSize(total)}`) + (note ? ` — ${note}` : '');
   const canShare = !!(navigator.canShare && navigator.canShare({ files }));
   els.shareBtn.hidden = !canShare;
   els.downloadBtn.textContent = download.name.endsWith('.zip') ? 'Download as ZIP' : 'Download';
   els.downloadBtn.className = canShare ? 'secondary big' : 'primary big';
   els.sheetHelp.textContent = canShare
     ? (files[0].type === 'image/jpeg'
-      ? 'Share / Save lets you save to Photos, AirDrop, WhatsApp, email or Drive.'
-      : 'Share / Save lets you save to Files, AirDrop, WhatsApp, email or Drive.')
-    : 'The file goes to your Downloads folder.';
+      ? 'Share / Save lets you save to Photos, Files, AirDrop, WhatsApp, email or Google Drive.'
+      : 'Share / Save lets you save to Files, AirDrop, WhatsApp, email or Google Drive.')
+    : 'Download saves the file to your Downloads folder.';
+  renderSendTargets();
   els.sheet.hidden = false;
+}
+
+function renderSendTargets() {
+  const devices = linkedDevices();
+  els.sendTo.hidden = !devices.length;
+  if (!devices.length) return;
+  const label = document.createElement('div');
+  label.className = 'label';
+  label.textContent = 'Send to a linked device';
+  els.sendTo.replaceChildren(label, ...devices.map((d) => {
+    const b = document.createElement('button');
+    b.className = 'secondary big';
+    b.textContent = `📲 ${d.name}`;
+    b.onclick = () => sendPending(d, b);
+    return b;
+  }));
+}
+
+async function sendPending(device, btn) {
+  if (!pending) return;
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = `Connecting to ${device.name}…`;
+  try {
+    await sendFiles(device.code, pending.files, (msg) => { btn.textContent = msg; });
+    btn.textContent = `✓ Sent to ${device.name}`;
+    toast(`Sent to ${device.name}`);
+  } catch (err) {
+    console.error(err);
+    btn.textContent = original;
+    toast(err.message || 'Sending failed.', 5000);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 els.shareBtn.onclick = async () => {
@@ -523,6 +563,145 @@ els.downloadBtn.onclick = () => {
 $('sheetClose').onclick = () => { els.sheet.hidden = true; };
 els.sheet.addEventListener('click', (e) => { if (e.target === els.sheet) els.sheet.hidden = true; });
 
+/* ---------- PDF to Word ---------- */
+
+$('pdfToWordBtn').onclick = () => $('pdfInput').click();
+$('pdfInput').onchange = async () => {
+  const file = $('pdfInput').files[0];
+  $('pdfInput').value = '';
+  if (!file) return;
+  busy(true, 'Opening PDF…');
+  try {
+    const { pdfToDocx } = await import('./convert.js');
+    const { blob, textPages, imagePages } = await pdfToDocx(file, (msg) => { els.busyText.textContent = msg; });
+    const name = file.name.replace(/\.pdf$/i, '') + '.docx';
+    const out = new File([blob], name, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    let note = '';
+    if (!textPages) note = 'this PDF has no text inside (it is a scan), so the pages are kept as pictures';
+    else if (imagePages) note = `${imagePages} page(s) had no text and are kept as pictures`;
+    showSheet('Editable Word ready', [out], out, note);
+  } catch (err) {
+    console.error(err);
+    toast(err.message || 'Could not convert this PDF.', 5000);
+  } finally {
+    busy(false);
+  }
+};
+
+/* ---------- linking devices ---------- */
+
+function renderQr() {
+  const qr = qrcode(0, 'M');
+  qr.addData(linkUrl());
+  qr.make();
+  const img = new Image();
+  img.alt = 'QR code to link this device';
+  img.src = qr.createDataURL(8, 2);
+  $('qrBox').replaceChildren(img);
+  $('myCodeText').textContent = formatCode(myCode());
+}
+
+function renderDevices() {
+  const list = linkedDevices();
+  const ul = $('deviceList');
+  if (!list.length) {
+    ul.innerHTML = '<li class="empty-row">No devices linked yet</li>';
+    return;
+  }
+  ul.replaceChildren(...list.map((d) => {
+    const li = document.createElement('li');
+    const info = document.createElement('div');
+    info.innerHTML = '<b></b><br><small></small>';
+    info.querySelector('b').textContent = d.name;
+    info.querySelector('small').textContent = formatCode(d.code);
+    const rm = document.createElement('button');
+    rm.className = 'link danger';
+    rm.textContent = 'Remove';
+    rm.onclick = () => { if (confirm(`Unlink ${d.name}?`)) forgetDevice(d.code); };
+    li.append(info, rm);
+    return li;
+  }));
+}
+
+function openLinkSheet() {
+  renderQr();
+  renderDevices();
+  $('myNameInput').value = myName();
+  $('linkSheet').hidden = false;
+  setAcceptNewLinks(true)?.catch?.((err) => {
+    console.warn(err);
+    toast('Could not reach the linking service. Check your internet connection.', 5000);
+  });
+}
+
+function closeLinkSheet() {
+  $('linkSheet').hidden = true;
+  setAcceptNewLinks(false);
+}
+
+$('devicesBtn').onclick = openLinkSheet;
+$('linkBtn').onclick = openLinkSheet;
+$('linkClose').onclick = closeLinkSheet;
+$('linkSheet').addEventListener('click', (e) => { if (e.target === $('linkSheet')) closeLinkSheet(); });
+$('myNameInput').addEventListener('change', (e) => { if (e.target.value.trim()) setMyName(e.target.value); });
+
+async function doLink(code) {
+  busy(true, 'Linking…');
+  try {
+    const name = await linkWith(code);
+    toast(`Linked with ${name}. You can now send files to it.`, 4000);
+    renderDevices();
+  } catch (err) {
+    console.error(err);
+    toast(err.message || 'Linking failed.', 5000);
+  } finally {
+    busy(false);
+  }
+}
+
+$('codeForm').onsubmit = (e) => {
+  e.preventDefault();
+  const v = $('codeInput').value;
+  $('codeInput').value = '';
+  doLink(v);
+};
+
+let stopScan = null;
+$('scanCodeBtn').onclick = async () => {
+  $('qrScan').hidden = false;
+  try {
+    stopScan = await scanQr($('qrVideo'), (code) => {
+      $('qrScan').hidden = true;
+      stopScan = null;
+      doLink(code);
+    });
+  } catch (err) {
+    console.error(err);
+    $('qrScan').hidden = true;
+    toast('Camera not available. Type the code instead.', 5000);
+  }
+};
+$('qrCancel').onclick = () => {
+  if (stopScan) stopScan();
+  stopScan = null;
+  $('qrScan').hidden = true;
+};
+
+function onReceivedFiles(files, from) {
+  const download = files.length > 1
+    ? null
+    : files[0];
+  if (download) {
+    showSheet(`Received from ${from}`, files, download);
+  } else {
+    Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })))
+      .then((entries) => {
+        const zip = new File([makeZip(entries)], 'Received files.zip', { type: 'application/zip' });
+        showSheet(`Received from ${from}`, files, zip);
+      });
+  }
+}
+
 /* ---------- start ---------- */
 
 function setupInstallHint() {
@@ -547,6 +726,12 @@ async function start() {
   }
   if (pages.length && !els.docName.value) els.docName.value = defaultName();
   render();
+  initLink({ toast, onFiles: onReceivedFiles, onDevicesChanged: () => { renderDevices(); if (!els.sheet.hidden) renderSendTargets(); } });
+  const linkParam = new URLSearchParams(location.search).get('link');
+  if (linkParam) {
+    history.replaceState(null, '', location.pathname);
+    doLink(linkParam);
+  }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW registration failed', e));
