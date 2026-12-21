@@ -130,6 +130,58 @@ export function warp(src, quad) {
   return out;
 }
 
+export const PHOTO_FILTERS = [
+  { id: 'original', label: 'Original' },
+  { id: 'p-auto', label: 'Auto' },
+  { id: 'p-vivid', label: 'Vivid' },
+  { id: 'p-warm', label: 'Warm' },
+  { id: 'p-cool', label: 'Cool' },
+  { id: 'p-fade', label: 'Matte' },
+  { id: 'p-mono', label: 'Mono' },
+  { id: 'p-noir', label: 'Noir' },
+];
+
+// Per-pixel colour looks for photos.
+const LOOKS = {
+  'p-vivid': { contrast: 1.12, sat: 1.4 },
+  'p-warm': { contrast: 1.04, sat: 1.08, mul: [1.07, 1.0, 0.88], add: [10, 4, -4] },
+  'p-cool': { contrast: 1.04, sat: 1.02, mul: [0.9, 0.99, 1.08], add: [-4, 2, 12] },
+  'p-fade': { contrast: 0.86, sat: 0.78, lift: 28, mul: [1.0, 0.99, 0.97] },
+  'p-mono': { contrast: 1.08, sat: 0 },
+  'p-noir': { contrast: 1.45, sat: 0, lift: -8 },
+};
+
+function photoLook(d, look) {
+  const { contrast = 1, sat = 1, lift = 0, mul = [1, 1, 1], add = [0, 0, 0] } = look;
+  const lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) lut[v] = (v - 128) * contrast + 128 + lift * (1 - v / 255);
+  for (let p = 0; p < d.length; p += 4) {
+    let r = d[p] * mul[0] + add[0], g = d[p + 1] * mul[1] + add[1], b = d[p + 2] * mul[2] + add[2];
+    const l = 0.299 * r + 0.587 * g + 0.114 * b;
+    r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat;
+    d[p] = lut[clamp(r) | 0]; d[p + 1] = lut[clamp(g) | 0]; d[p + 2] = lut[clamp(b) | 0];
+  }
+}
+
+/** Gentle automatic fix: per-channel levels (fixes colour casts), a bit more colour. */
+function autoPhoto(d) {
+  const n = d.length / 4;
+  const ch = [0, 1, 2].map((c) => {
+    const a = new Float32Array(n);
+    for (let i = 0; i < n; i++) a[i] = d[i * 4 + c];
+    return percentiles(a, 0.005, 0.995);
+  });
+  for (let p = 0; p < d.length; p += 4) {
+    for (let c = 0; c < 3; c++) {
+      const [lo, hi] = ch[c];
+      const stretched = ((d[p + c] - lo) * 255) / Math.max(1, hi - lo);
+      d[p + c] = clamp(d[p + c] * 0.3 + stretched * 0.7);
+    }
+    const l = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+    for (let c = 0; c < 3; c++) d[p + c] = clamp(l + (d[p + c] - l) * 1.12);
+  }
+}
+
 export const FILTERS = [
   { id: 'original', label: 'Original' },
   { id: 'enhance', label: 'Enhance' },
@@ -152,7 +204,11 @@ export function applyFilter(src, filter) {
   const lum = new Float32Array(n);
   for (let i = 0, p = 0; i < n; i++, p += 4) lum[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
 
-  if (filter === 'enhance') {
+  if (filter === 'p-auto') {
+    autoPhoto(d);
+  } else if (LOOKS[filter]) {
+    photoLook(d, LOOKS[filter]);
+  } else if (filter === 'enhance') {
     const [lo, hi] = percentiles(lum, 0.01, 0.99);
     const k = 255 / Math.max(1, hi - lo);
     for (let p = 0; p < d.length; p += 4) {

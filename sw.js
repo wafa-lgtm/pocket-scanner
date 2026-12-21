@@ -1,5 +1,5 @@
 // Offline support: keep the app files cached; refresh them in the background.
-const CACHE = 'pocket-scanner-v3';
+const CACHE = 'pocket-scanner-v4';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/store.js', 'js/imaging.js', 'js/pdf.js', 'js/docx.js', 'js/zip.js',

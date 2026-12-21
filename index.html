@@ -38,6 +38,8 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 18v3h-1"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+    <symbol id="i-id" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5 16.2c.6-1.6 2-2.4 3.5-2.4s2.9.8 3.5 2.4M14.5 10h4M14.5 13.5h3"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   </svg>
 
@@ -69,8 +71,8 @@
       <h1>Scan a document</h1>
       <p>Point your camera at a page. It finds the edges, straightens the page and makes the text sharp.</p>
       <div class="hero-actions">
-        <button class="btn primary" data-action="camera"><svg class="ic"><use href="#i-camera"/></svg>Scan with camera</button>
-        <button class="btn soft" data-action="gallery"><svg class="ic"><use href="#i-image"/></svg>From photos</button>
+        <button class="btn primary" data-start="document"><svg class="ic"><use href="#i-camera"/></svg>Scan with camera</button>
+        <button class="btn soft t-imgpdf" data-action="gallery"><svg class="ic"><use href="#i-image"/></svg>From photos</button>
       </div>
     </section>
 
@@ -105,7 +107,18 @@
     </section>
 
     <section class="tools">
-      <h2 class="section-title">Convert &amp; share</h2>
+      <h2 class="section-title">Scan modes</h2>
+      <div class="tile-grid">
+        <button class="tile t-id" data-start="id">
+          <span class="tile-icons"><svg class="ic"><use href="#i-id"/></svg></span>
+          <b>ID card</b><small>Front &amp; back on one page</small>
+        </button>
+        <button class="tile t-photo" data-start="photo">
+          <span class="tile-icons"><svg class="ic"><use href="#i-sparkle"/></svg></span>
+          <b>Photo filters</b><small>Make a photo look better</small>
+        </button>
+      </div>
+      <h2 class="section-title spaced">Convert &amp; share</h2>
       <div class="tile-grid">
         <button class="tile t-pdfword" id="pdfToWordBtn">
           <span class="tile-icons"><svg class="ic"><use href="#i-pdf"/></svg><svg class="ic arrow"><use href="#i-arrow"/></svg><svg class="ic"><use href="#i-word"/></svg></span>
@@ -130,6 +143,11 @@
     </section>
   </main>
 
+  <div class="modes" role="radiogroup" aria-label="Scan mode">
+    <button data-mode="document" role="radio">Document</button>
+    <button data-mode="id" role="radio">ID card</button>
+    <button data-mode="photo" role="radio">Photo</button>
+  </div>
   <nav class="dock" aria-label="Main actions">
     <button class="dock-btn" data-action="gallery">
       <svg class="ic"><use href="#i-image"/></svg><span>Photos</span>
@@ -154,6 +172,7 @@
       </div>
       <button id="edSave" class="ed-link strong">Done</button>
     </div>
+    <div class="ed-title" id="edTitle" hidden></div>
     <div id="stage" class="stage">
       <canvas id="stageCanvas"></canvas>
       <div id="stageBusy" class="busy" hidden><div class="spinner"></div></div>
@@ -186,6 +205,17 @@
       <div id="sendTo" class="send-to" hidden></div>
       <p class="muted small center" id="sheetHelp"></p>
       <button id="sheetClose" class="btn ghost">Close</button>
+    </div>
+  </div>
+
+  <!-- Question sheet -->
+  <div id="prompt" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="promptTitle">
+      <div class="grabber" aria-hidden="true"></div>
+      <div class="prompt-art" id="promptArt" aria-hidden="true"></div>
+      <h2 id="promptTitle" class="center"></h2>
+      <p id="promptText" class="muted center"></p>
+      <div id="promptActions" class="sheet-actions"></div>
     </div>
   </div>
 

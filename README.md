@@ -3,6 +3,10 @@
 A document scanner and converter that runs in the browser. It works on iPhone, Android (Samsung) and PC, and installs to the home screen like an app.
 
 - **Scan:** take a photo or pick pictures. The page edges are found automatically, and you can drag the corners to adjust.
+- **Three scan modes** (switch above the camera button):
+  - **Document:** pages for PDF, Word or JPG.
+  - **ID card:** scan the front, then the back. Both sides go on one A4 page at real card size (85.6 × 54 mm), ready to print or send as PDF.
+  - **Photo:** take or pick a photo, crop if you want, and pick a filter: Auto, Vivid, Warm, Cool, Matte, Mono or Noir. Save it to Photos or share it.
 - **Clean up:** rotate, and choose a look: Original, Enhance, Document (removes shadows), Grayscale or B&W.
 - **Multi-page:** add pages, reorder them and delete them.
 - **Save as:** PDF, Word (.docx) or JPG pictures. Use Share to send to Photos, Files, AirDrop, WhatsApp or Drive, or Download.
