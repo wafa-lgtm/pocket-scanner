@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pocket Scanner</title>
-  <meta name="description" content="Scan documents with your phone camera and save them as PDF, Word or pictures. Convert PDF and Word files.">
-  <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0e1118" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Scan documents, ID cards, passports, receipts and photos with your phone. Save as PDF, Word or pictures. Convert PDF and Word files.">
+  <meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0e16" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,6 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -40,12 +41,27 @@
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
     <symbol id="i-id" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5 16.2c.6-1.6 2-2.4 3.5-2.4s2.9.8 3.5 2.4M14.5 10h4M14.5 13.5h3"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol>
+    <symbol id="i-passport" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><circle cx="12" cy="10" r="3.2"/><path d="M8.8 10h6.4M12 6.8c-1 1-1.5 2-1.5 3.2s.5 2.2 1.5 3.2c1-1 1.5-2 1.5-3.2s-.5-2.2-1.5-3.2M9 17h6"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 2.5h12v19l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 7h6M9 10.5h6M9 14h3.5"/></symbol>
+    <symbol id="i-a4" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 17l1.4-4 1.4 4M8.9 15.8h2M15.5 17v-4l-2.2 2.8h3"/></symbol>
+    <symbol id="i-paper" viewBox="0 0 24 24"><path d="M6 4.5 17.5 3l1.5 16.5L7 21z"/><path d="M9 9c1.5-.8 3-.8 4.5-.3M9.4 12.5c2-.6 4-.5 5.5 0M9.8 16c1.3-.4 2.6-.4 3.8 0"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   </svg>
 
   <header class="topbar">
     <div class="brand">
-      <img src="icons/icon-192.png" alt="" width="32" height="32">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4361ff"/><stop offset="1" stop-color="#7b3dff"/></linearGradient></defs>
+        <rect width="40" height="40" rx="12" fill="url(#lg)"/>
+        <rect x="13" y="10" width="14" height="19" rx="2.5" fill="#fff"/>
+        <path d="M16 15h8M16 18.5h8M16 22h5" stroke="#4d5cff" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M8 13V10a2 2 0 0 1 2-2h3M27 8h3a2 2 0 0 1 2 2v3M32 27v3a2 2 0 0 1-2 2h-3M13 32h-3a2 2 0 0 1-2-2v-3" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" opacity=".85"/>
+        <rect x="7" y="25" width="26" height="2" rx="1" fill="#9dffcf"/>
+      </svg>
       <div>
         <div class="brand-name">Pocket Scanner</div>
         <div class="brand-sub">Scan · Convert · Send</div>
@@ -58,31 +74,34 @@
 
   <main>
     <div id="installHint" class="install-hint" hidden>
-      <span>Install it like an app: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</span>
+      <svg class="ic"><use href="#i-share"/></svg>
+      <span>Install it like an app: tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>.</span>
       <button class="icon-btn small" id="installHintClose" aria-label="Dismiss"><svg class="ic"><use href="#i-close"/></svg></button>
     </div>
 
     <section id="empty" class="hero">
-      <div class="hero-art" aria-hidden="true">
-        <div class="hero-page"><span></span><span></span><span></span><span class="short"></span></div>
-        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
-        <div class="hero-beam"></div>
+      <div class="hero-copy">
+        <span class="hero-kicker"><svg class="ic"><use href="#i-scan"/></svg>Ready to scan</span>
+        <h1>Scan anything.<br><span>Share it anywhere.</span></h1>
+        <p>Documents, ID cards, passports, receipts and photos. Cropped, straightened and cleaned up in seconds.</p>
+        <button class="btn light" id="heroStart"><svg class="ic"><use href="#i-camera"/></svg><span id="heroStartText">Start scanning</span></button>
       </div>
-      <h1>Scan a document</h1>
-      <p>Point your camera at a page. It finds the edges, straightens the page and makes the text sharp.</p>
-      <div class="hero-actions">
-        <button class="btn primary" data-start="document"><svg class="ic"><use href="#i-camera"/></svg>Scan with camera</button>
-        <button class="btn soft t-imgpdf" data-action="gallery"><svg class="ic"><use href="#i-image"/></svg>From photos</button>
+      <div class="hero-art" aria-hidden="true">
+        <div class="bed">
+          <div class="sheet-ill"><i></i><i></i><i></i><i class="s"></i><i></i><i class="s"></i></div>
+          <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+          <div class="beam"></div>
+        </div>
       </div>
     </section>
 
     <section id="docSection" class="card doc-card" hidden>
       <div class="doc-head">
         <div class="doc-title">
-          <span class="eyebrow">Current scan · <span id="pageCount">0 pages</span></span>
+          <span class="eyebrow"><svg class="ic"><use href="#i-file"/></svg>Current scan · <span id="pageCount">0 pages</span></span>
           <input id="docName" type="text" autocomplete="off" spellcheck="false" maxlength="80" aria-label="File name" placeholder="File name">
         </div>
-        <button id="clearBtn" class="btn ghost danger small">New scan</button>
+        <button id="clearBtn" class="btn ghost danger small"><svg class="ic"><use href="#i-plus"/></svg>New</button>
       </div>
       <ol id="pages" class="pages"></ol>
 
@@ -99,61 +118,84 @@
           </label>
         </div>
         <div class="export-buttons">
-          <button class="export-btn pdf" data-export="pdf"><svg class="ic"><use href="#i-pdf"/></svg><b>PDF</b><span>One file</span></button>
-          <button class="export-btn word" data-export="docx"><svg class="ic"><use href="#i-word"/></svg><b>Word</b><span>.docx</span></button>
-          <button class="export-btn img" data-export="images"><svg class="ic"><use href="#i-image"/></svg><b>Pictures</b><span>JPG</span></button>
+          <button class="export-btn pdf" data-export="pdf"><span class="eb-icon"><svg class="ic"><use href="#i-pdf"/></svg></span><b>PDF</b><span>One file</span></button>
+          <button class="export-btn word" data-export="docx"><span class="eb-icon"><svg class="ic"><use href="#i-word"/></svg></span><b>Word</b><span>.docx</span></button>
+          <button class="export-btn img" data-export="images"><span class="eb-icon"><svg class="ic"><use href="#i-image"/></svg></span><b>Pictures</b><span>JPG</span></button>
         </div>
       </div>
     </section>
 
-    <section class="tools">
-      <h2 class="section-title">Scan modes</h2>
-      <div class="tile-grid">
-        <button class="tile t-id" data-start="id">
-          <span class="tile-icons"><svg class="ic"><use href="#i-id"/></svg></span>
-          <b>ID card</b><small>Front &amp; back on one page</small>
+    <section class="modes-section">
+      <div class="section-head">
+        <h2 class="section-title">What are you scanning?</h2>
+        <span class="section-sub">Pick one. The app sets the right shape and look.</span>
+      </div>
+      <div class="mode-grid">
+        <button class="mode-card m-a4" data-start="a4">
+          <span class="mode-art"><svg viewBox="0 0 96 72" class="art"><rect x="30" y="6" width="38" height="56" rx="4" class="paper"/><path d="M58 6v10h10" class="fold"/><path d="M36 20h18M36 27h24M36 33h24M36 39h20M36 45h24" class="ink"/><rect x="36" y="51" width="13" height="7" rx="2" class="tag"/><text x="42.5" y="56.6" class="tagtext">A4</text></svg></span>
+          <span class="mode-text"><b>A4 document</b><small>Straight, A4-shaped pages</small></span>
         </button>
-        <button class="tile t-photo" data-start="photo">
-          <span class="tile-icons"><svg class="ic"><use href="#i-sparkle"/></svg></span>
-          <b>Photo filters</b><small>Make a photo look better</small>
+        <button class="mode-card m-paper" data-start="paper">
+          <span class="mode-art"><svg viewBox="0 0 96 72" class="art"><path d="M28 12 64 6l6 52-36 6z" class="paper"/><path d="M36 22c5-2 12-3 20-2M37 30c6-1 13-1 21 0M38 38c4-1 9-1 14 0M39 46c6-1 12-1 18 0" class="ink"/></svg></span>
+          <span class="mode-text"><b>Any paper</b><small>Notes, letters, any size</small></span>
+        </button>
+        <button class="mode-card m-id" data-start="id">
+          <span class="mode-art"><svg viewBox="0 0 96 72" class="art"><rect x="14" y="14" width="68" height="44" rx="6" class="paper"/><rect x="14" y="14" width="68" height="10" rx="5" class="band"/><rect x="21" y="30" width="18" height="21" rx="3" class="tag"/><circle cx="30" cy="38" r="4" class="paper"/><path d="M46 33h28M46 40h22M46 47h26" class="ink"/></svg></span>
+          <span class="mode-text"><b>ID card</b><small>Front and back on one page</small></span>
+        </button>
+        <button class="mode-card m-passport" data-start="passport">
+          <span class="mode-art"><svg viewBox="0 0 96 72" class="art"><rect x="30" y="6" width="38" height="58" rx="5" class="band"/><rect x="34" y="6" width="34" height="58" rx="4" class="cover"/><circle cx="51" cy="28" r="8" class="emblem"/><path d="M43 28h16M51 20c-2.5 2.5-3.5 5-3.5 8s1 5.5 3.5 8c2.5-2.5 3.5-5 3.5-8s-1-5.5-3.5-8" class="emblem-line"/><path d="M42 46h18M45 52h12" class="emblem-line"/></svg></span>
+          <span class="mode-text"><b>Passport</b><small>Photo page at real size</small></span>
+        </button>
+        <button class="mode-card m-receipt" data-start="receipt">
+          <span class="mode-art"><svg viewBox="0 0 96 72" class="art"><path d="M36 4h26v60l-4.3-3-4.3 3-4.4-3-4.3 3-4.4-3-4.3 3z" class="paper"/><path d="M41 14h16M41 21h12M41 28h16M41 35h10" class="ink"/><path d="M41 46h16" class="tagline"/></svg></span>
+          <span class="mode-text"><b>Receipt</b><small>Long paper, crisp text</small></span>
+        </button>
+        <button class="mode-card m-photo" data-start="photo">
+          <span class="mode-art"><svg viewBox="0 0 96 72" class="art"><rect x="18" y="10" width="60" height="50" rx="6" class="paper"/><rect x="23" y="15" width="50" height="34" rx="3" class="sky"/><circle cx="62" cy="25" r="5" class="sun"/><path d="M23 49l14-16 10 10 7-7 19 13z" class="hill"/></svg></span>
+          <span class="mode-text"><b>Photo</b><small>Filters to make it shine</small></span>
         </button>
       </div>
-      <h2 class="section-title spaced">Convert &amp; share</h2>
-      <div class="tile-grid">
-        <button class="tile t-pdfword" id="pdfToWordBtn">
-          <span class="tile-icons"><svg class="ic"><use href="#i-pdf"/></svg><svg class="ic arrow"><use href="#i-arrow"/></svg><svg class="ic"><use href="#i-word"/></svg></span>
-          <b>PDF to Word</b><small>Editable text</small>
+    </section>
+
+    <section class="tools">
+      <h2 class="section-title">Convert &amp; share</h2>
+      <div class="tool-list">
+        <button class="tool-row" id="pdfToWordBtn">
+          <span class="tr-icon c-red"><svg class="ic"><use href="#i-word"/></svg></span>
+          <span class="tr-text"><b>PDF to Word</b><small>Get editable text from a PDF</small></span>
+          <svg class="ic chev"><use href="#i-chevron"/></svg>
         </button>
-        <button class="tile t-wordpdf" id="wordToPdfBtn">
-          <span class="tile-icons"><svg class="ic"><use href="#i-word"/></svg><svg class="ic arrow"><use href="#i-arrow"/></svg><svg class="ic"><use href="#i-pdf"/></svg></span>
-          <b>Word to PDF</b><small>Keeps the layout</small>
+        <button class="tool-row" id="wordToPdfBtn">
+          <span class="tr-icon c-blue"><svg class="ic"><use href="#i-pdf"/></svg></span>
+          <span class="tr-text"><b>Word to PDF</b><small>Keep the layout, share anywhere</small></span>
+          <svg class="ic chev"><use href="#i-chevron"/></svg>
         </button>
-        <button class="tile t-imgpdf" data-action="gallery">
-          <span class="tile-icons"><svg class="ic"><use href="#i-image"/></svg><svg class="ic arrow"><use href="#i-arrow"/></svg><svg class="ic"><use href="#i-pdf"/></svg></span>
-          <b>Photos to PDF</b><small>Pick from gallery</small>
+        <button class="tool-row t-imgpdf" data-action="gallery">
+          <span class="tr-icon c-green"><svg class="ic"><use href="#i-image"/></svg></span>
+          <span class="tr-text"><b>Photos to PDF</b><small>Turn pictures into one document</small></span>
+          <svg class="ic chev"><use href="#i-chevron"/></svg>
         </button>
-        <button class="tile t-link" id="linkBtn">
-          <span class="tile-icons"><svg class="ic"><use href="#i-qr"/></svg><svg class="ic arrow"><use href="#i-arrow"/></svg><svg class="ic"><use href="#i-devices"/></svg></span>
-          <b>Link devices</b><small>QR code, no account</small>
+        <button class="tool-row" id="linkBtn">
+          <span class="tr-icon c-violet"><svg class="ic"><use href="#i-qr"/></svg></span>
+          <span class="tr-text"><b>Link devices</b><small>Send to your PC with a QR code</small></span>
+          <svg class="ic chev"><use href="#i-chevron"/></svg>
         </button>
       </div>
       <input id="pdfInput" type="file" accept="application/pdf,.pdf" hidden>
       <input id="wordInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
-      <p class="footnote">Your files stay on this device. Nothing is uploaded.</p>
+      <p class="footnote"><svg class="ic"><use href="#i-lock"/></svg>Your files stay on this device. Nothing is uploaded.</p>
     </section>
   </main>
 
-  <div class="modes" role="radiogroup" aria-label="Scan mode">
-    <button data-mode="document" role="radio">Document</button>
-    <button data-mode="id" role="radio">ID card</button>
-    <button data-mode="photo" role="radio">Photo</button>
-  </div>
+  <div class="mode-strip" id="modeStrip" role="radiogroup" aria-label="Scan mode"></div>
   <nav class="dock" aria-label="Main actions">
     <button class="dock-btn" data-action="gallery">
       <svg class="ic"><use href="#i-image"/></svg><span>Photos</span>
     </button>
-    <button id="cameraBtn" class="shutter" data-action="camera" aria-label="Scan with camera">
-      <svg class="ic"><use href="#i-camera"/></svg>
+    <button id="cameraBtn" class="shutter" data-action="camera" aria-label="Scan">
+      <span class="shutter-ring"></span>
+      <svg class="ic" id="shutterIcon"><use href="#i-camera"/></svg>
     </button>
     <button class="dock-btn" id="dockDevices">
       <svg class="ic"><use href="#i-send"/></svg><span>Devices</span>

@@ -85,13 +85,19 @@ function squareToQuad(q) {
   ];
 }
 
-/** Perspective-correct the region inside quad (normalized coords) of src canvas. */
-export function warp(src, quad) {
+/**
+ * Perspective-correct the region inside quad (normalized coords) of src canvas.
+ * aspect (long side / short side) forces a known shape, e.g. A4 or an ID card.
+ */
+export function warp(src, quad, aspect = 0) {
   if (isFull(quad)) return src;
   const W = src.width, H = src.height;
   const q = quad.map(([x, y]) => [x * W, y * H]);
   let ow = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2;
   let oh = (dist(q[0], q[3]) + dist(q[1], q[2])) / 2;
+  if (aspect) {
+    if (oh >= ow) oh = ow * aspect; else ow = oh * aspect;
+  }
   const s = Math.min(1, MAX_SIDE / Math.max(ow, oh));
   ow = Math.max(1, Math.round(ow * s));
   oh = Math.max(1, Math.round(oh * s));
@@ -423,7 +429,7 @@ function polyArea(q) {
 export async function renderPage(page, sourceImg) {
   const img = sourceImg || (await loadImage(page.original));
   const rot = rotated(img, page.rotation || 0);
-  const cropped = warp(rot, page.quad || FULL_QUAD);
+  const cropped = warp(rot, page.quad || FULL_QUAD, page.aspect || 0);
   const filtered = applyFilter(cropped, page.filter || 'original');
   const blob = await toBlob(filtered, 'image/jpeg', 0.88);
   return { blob, width: filtered.width, height: filtered.height };

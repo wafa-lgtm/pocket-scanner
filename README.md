@@ -3,10 +3,13 @@
 A document scanner and converter that runs in the browser. It works on iPhone, Android (Samsung) and PC, and installs to the home screen like an app.
 
 - **Scan:** take a photo or pick pictures. The page edges are found automatically, and you can drag the corners to adjust.
-- **Three scan modes** (switch above the camera button):
-  - **Document:** pages for PDF, Word or JPG.
-  - **ID card:** scan the front, then the back. Both sides go on one A4 page at real card size (85.6 × 54 mm), ready to print or send as PDF.
-  - **Photo:** take or pick a photo, crop if you want, and pick a filter: Auto, Vivid, Warm, Cool, Matte, Mono or Noir. Save it to Photos or share it.
+- **Pick what you're scanning** (cards on the home screen, or the strip above the camera button):
+  - **A4 document:** pages straightened to an exact A4 shape, sharp black text.
+  - **Any paper:** notes, letters or any size of paper, keeping its own shape.
+  - **ID card:** front, then back, placed on one A4 page at real card size (85.6 × 54 mm).
+  - **Passport:** the photo page placed on A4 at real size (125 × 88 mm).
+  - **Receipt:** long paper with crisp, high-contrast text.
+  - **Photo:** pick a filter (Auto, Vivid, Warm, Cool, Matte, Mono, Noir) and save to Photos.
 - **Clean up:** rotate, and choose a look: Original, Enhance, Document (removes shadows), Grayscale or B&W.
 - **Multi-page:** add pages, reorder them and delete them.
 - **Save as:** PDF, Word (.docx) or JPG pictures. Use Share to send to Photos, Files, AirDrop, WhatsApp or Drive, or Download.
@@ -42,4 +45,5 @@ Then open that link on each device. On iPhone: Safari → Share → **Add to Hom
 - [jsQR](https://github.com/cozmo/jsQR) 1.4 (Apache-2.0): reads QR codes from the camera
 - [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) 0.4 (Apache-2.0) + [JSZip](https://github.com/Stuk/jszip) 3.10 (MIT): lay out Word files for Word → PDF
 - [html2canvas](https://github.com/niklasvh/html2canvas) 1.4 (MIT): turns the laid-out pages into images
+- [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (SIL Open Font License, see `fonts/OFL.txt`): the app's font
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0 (MIT): draws QR codes

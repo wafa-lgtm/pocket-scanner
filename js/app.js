@@ -130,14 +130,24 @@ async function movePage(i, dir) {
 }
 
 async function deletePage(page) {
-  if (!confirm('Delete this page?')) return;
+  const ok = await ask({
+    title: 'Delete this page?', art: 'trash', artStyle: 'danger',
+    actions: [{ label: 'Delete page', value: true, icon: 'trash', style: 'primary' }, { label: 'Keep it', value: false, style: 'ghost' }],
+  });
+  if (!ok) return;
   pages = pages.filter((p) => p !== page);
   render();
   await store.remove(page.id);
 }
 
 els.clearBtn.onclick = async () => {
-  if (!confirm(`Start a new scan? The ${pages.length} current page(s) will be deleted.`)) return;
+  const ok = await ask({
+    title: 'Start a new scan?',
+    text: `The ${pages.length} current page${pages.length === 1 ? '' : 's'} will be removed. Save them first if you need them.`,
+    art: 'trash', artStyle: 'danger',
+    actions: [{ label: 'Start new scan', value: true, style: 'primary' }, { label: 'Cancel', value: false, style: 'ghost' }],
+  });
+  if (!ok) return;
   pages = [];
   await store.clear();
   els.docName.value = defaultName();
@@ -150,19 +160,46 @@ els.pageSize.addEventListener('change', () => localStorage.setItem('pageSize', e
 
 /* ---------- adding pictures ---------- */
 
-/* Scan mode: document pages, ID card (front + back on one page) or photo with filters. */
-const MODE_LABELS = { document: 'Scan document', id: 'Scan ID card', photo: 'Take photo' };
-let mode = localStorage.getItem('mode') || 'document';
-if (!MODE_LABELS[mode]) mode = 'document';
+/* Scan modes: what is being scanned decides crop shape, default look and the flow. */
+const A4 = 297 / 210;
+const MODES = {
+  a4: { action: 'Scan an A4 document', label: 'A4 document', chip: 'A4 document', icon: 'a4', kind: 'pages', autoCrop: true, filter: 'document', aspect: A4 },
+  paper: { action: 'Scan any paper', label: 'Any paper', chip: 'Any paper', icon: 'paper', kind: 'pages', autoCrop: true, filter: 'enhance' },
+  id: { action: 'Scan an ID card', label: 'ID card', chip: 'ID card', icon: 'id', kind: 'id', autoCrop: true, filter: 'enhance', aspect: 85.6 / 54 },
+  passport: { action: 'Scan a passport', label: 'Passport', chip: 'Passport', icon: 'passport', kind: 'passport', autoCrop: true, filter: 'enhance', aspect: 125 / 88 },
+  receipt: { action: 'Scan a receipt', label: 'Receipt', chip: 'Receipt', icon: 'receipt', kind: 'pages', autoCrop: true, filter: 'document' },
+  photo: { action: 'Take a photo', label: 'Photo', chip: 'Photo', icon: 'image', kind: 'photo', autoCrop: false, filter: 'p-auto' },
+};
+let mode = localStorage.getItem('mode') || 'a4';
+if (mode === 'document') mode = 'a4';
+if (!MODES[mode]) mode = 'a4';
 
-function setMode(m) {
+$('modeStrip').replaceChildren(...Object.entries(MODES).map(([k, m]) => {
+  const b = document.createElement('button');
+  b.className = 'mode-chip';
+  b.dataset.mode = k;
+  b.setAttribute('role', 'radio');
+  b.innerHTML = `${icon(m.icon)}<span></span>`;
+  b.lastChild.textContent = m.chip;
+  b.onclick = () => setMode(k, true);
+  return b;
+}));
+
+function setMode(m, fromStrip = false) {
   mode = m;
   localStorage.setItem('mode', m);
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
-  $('cameraBtn').setAttribute('aria-label', MODE_LABELS[m]);
+  document.querySelectorAll('.mode-card').forEach((c) => c.classList.toggle('is-active', c.dataset.start === m));
+  const label = MODES[m].action;
+  $('cameraBtn').setAttribute('aria-label', label);
+  const heroText = $('heroStartText');
+  if (heroText) heroText.textContent = label;
+  $('shutterIcon').innerHTML = `<use href="#i-${m === 'photo' ? 'camera' : 'scan'}"/>`;
+  const chip = document.querySelector(`.mode-chip[data-mode="${m}"]`);
+  if (chip && fromStrip) chip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 }
-document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
 setMode(mode);
+$('heroStart').onclick = () => els.cameraInput.click();
 
 function openCamera() { els.cameraInput.click(); }
 function openGallery() {
@@ -173,32 +210,41 @@ function openGallery() {
 document.querySelectorAll('[data-action="camera"]').forEach((b) => { b.onclick = openCamera; });
 document.querySelectorAll('[data-action="gallery"]').forEach((b) => {
   b.onclick = () => {
-    if (b.classList.contains('t-imgpdf')) setMode('document');
+    if (b.classList.contains('t-imgpdf')) setMode('paper');
     openGallery();
   };
 });
 document.querySelectorAll('[data-start]').forEach((b) => {
-  b.onclick = () => { setMode(b.dataset.start); openCamera(); };
+  b.onclick = () => {
+    setMode(b.dataset.start);
+    const chip = document.querySelector(`.mode-chip[data-mode="${b.dataset.start}"]`);
+    if (chip) chip.scrollIntoView({ inline: 'center', block: 'nearest' });
+    openCamera();
+  };
 });
 
 els.cameraInput.onchange = async () => {
   const files = [...els.cameraInput.files];
   els.cameraInput.value = '';
   if (!files.length) return;
-  if (mode === 'id') return idFlow(files);
-  if (mode === 'photo') return photoFlow(files[0]);
-  const added = await addFiles(files, { autoCrop: true });
-  if (added.length === 1) openEditor(added[0], { scanMore: true });
+  const m = MODES[mode];
+  if (m.kind === 'id') return idFlow(files);
+  if (m.kind === 'passport') return passportFlow(files[0]);
+  if (m.kind === 'photo') return photoFlow(files[0]);
+  const added = await addFiles(files, m);
+  if (added.length === 1) openEditor(added[0], { scanMore: true, title: m.label, mode });
 };
 
 els.galleryInput.onchange = async () => {
   const files = [...els.galleryInput.files];
   els.galleryInput.value = '';
   if (!files.length) return;
-  if (mode === 'id') return idFlow(files.slice(0, 2));
-  if (mode === 'photo') return photoFlow(files[0]);
-  const added = await addFiles(files, { autoCrop: false });
-  if (added.length) toast(`${added.length} picture${added.length > 1 ? 's' : ''} added. Tap one to crop it.`);
+  const m = MODES[mode];
+  if (m.kind === 'id') return idFlow(files.slice(0, 2));
+  if (m.kind === 'passport') return passportFlow(files[0]);
+  if (m.kind === 'photo') return photoFlow(files[0]);
+  const added = await addFiles(files, m);
+  if (added.length) toast(`${added.length} picture${added.length > 1 ? 's' : ''} added. Tap a page to adjust it.`);
 };
 
 /** Open the camera or the photo picker and wait for one picture (null if cancelled). */
@@ -215,13 +261,13 @@ function pickFile(useCamera) {
 }
 
 /** Simple question sheet. Resolves with the chosen action's value (null if dismissed). */
-function ask({ title, text = '', art = '', actions }) {
+function ask({ title, text = '', art = '', artStyle = '', actions }) {
   return new Promise((resolve) => {
     const sheet = $('prompt');
     $('promptTitle').textContent = title;
     $('promptText').textContent = text;
     $('promptText').hidden = !text;
-    $('promptArt').innerHTML = art ? `<div class="art-badge">${icon(art)}</div>` : '';
+    $('promptArt').innerHTML = art ? `<div class="art-badge ${artStyle}">${icon(art)}</div>` : '';
     const done = (v) => { sheet.hidden = true; sheet.onclick = null; resolve(v); };
     $('promptActions').replaceChildren(...actions.map((a) => {
       const b = document.createElement('button');
@@ -237,7 +283,7 @@ function ask({ title, text = '', art = '', actions }) {
 }
 
 /** Load a picture into a temporary page and let the person crop it / pick a look. */
-async function editTemp(file, { autoCrop, filter, ...opts }) {
+async function editTemp(file, { autoCrop, filter, aspect = 0, ...opts }) {
   busy(true, 'Opening picture…');
   await nextFrame();
   let page;
@@ -245,7 +291,7 @@ async function editTemp(file, { autoCrop, filter, ...opts }) {
     const { blob, canvas } = await normalizeFile(file);
     page = {
       id: uid(), original: blob, rotation: 0,
-      quad: (autoCrop && detectDocument(canvas)) || FULL_QUAD, filter,
+      quad: (autoCrop && detectDocument(canvas)) || FULL_QUAD, filter, aspect,
     };
   } catch (err) {
     busy(false);
@@ -262,7 +308,7 @@ async function editTemp(file, { autoCrop, filter, ...opts }) {
 
 async function idFlow(files) {
   const front = await editTemp(files[0], {
-    mode: 'id', autoCrop: true, filter: 'enhance', title: 'Front of the card', saveLabel: 'Next',
+    mode: 'id', autoCrop: true, filter: 'enhance', aspect: MODES.id.aspect, title: 'Front of the card', saveLabel: 'Next',
   });
   if (!front) return;
 
@@ -285,7 +331,7 @@ async function idFlow(files) {
       if (!nextFile) continue;
     }
     back = await editTemp(nextFile, {
-      mode: 'id', autoCrop: true, filter: front.filter, title: 'Back of the card', saveLabel: 'Done',
+      mode: 'id', autoCrop: true, filter: front.filter, aspect: MODES.id.aspect, title: 'Back of the card', saveLabel: 'Done',
     });
     nextFile = null;
     if (!back) {
@@ -303,31 +349,10 @@ async function idFlow(files) {
   busy(true, 'Putting the card on a page…');
   await nextFrame();
   try {
-    const blob = await composeIdPage(front, back);
-    if (!pages.length && !els.docName.value) els.docName.value = `ID card ${defaultName().slice(5)}`;
-    const page = {
-      id: uid(), order: pages.length, original: blob, rotation: 0, quad: FULL_QUAD,
-      filter: 'original', kind: 'id', created: Date.now(),
-    };
-    await processPage(page);
-    pages.push(page);
-    await store.put(page);
-    render();
+    const page = await addComposedPage(await composeIdPage(front, back), 'id', 'ID card');
     busy(false);
-    const next = await ask({
-      title: 'ID card added',
-      text: back ? 'Both sides are on one page, at real size for printing.' : 'The card is on a page, at real size for printing.',
-      art: 'id',
-      actions: [
-        { label: 'Save as PDF', value: 'pdf', icon: 'pdf', style: 'primary' },
-        { label: 'Save as picture', value: 'images', icon: 'image' },
-        { label: 'Later', value: null, style: 'ghost' },
-      ],
-    });
-    if (next === 'pdf' || next === 'images') {
-      // export just this page
-      await exportAs(next, [page]);
-    }
+    await offerSave(page, 'ID card added',
+      back ? 'Both sides are on one page, at real size for printing.' : 'The card is on a page, at real size for printing.', 'id');
   } catch (err) {
     console.error(err);
     toast(err.message || 'Could not create the ID card page.', 5000);
@@ -337,7 +362,12 @@ async function idFlow(files) {
 }
 
 /** A4 page (200 dpi) with the card sides at their real size (85.6 × 54 mm). */
-async function composeIdPage(front, back) {
+function composeIdPage(front, back) {
+  return composeRealSize([front, back].filter(Boolean), 85.6, 54);
+}
+
+/** Place scanned items on a white A4 page at their real size in millimetres. */
+async function composeRealSize(items, longMm, shortMm) {
   const DPI = 200, MM = DPI / 25.4;
   const W = Math.round(210 * MM), H = Math.round(297 * MM);
   const c = makeCanvas(W, H);
@@ -345,15 +375,63 @@ async function composeIdPage(front, back) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, W, H);
   let y = Math.round(25 * MM);
-  for (const side of [front, back].filter(Boolean)) {
-    const img = await loadImage(side.processed);
+  for (const item of items) {
+    const img = await loadImage(item.processed);
     const portrait = img.naturalHeight > img.naturalWidth;
-    const w = Math.round((portrait ? 54 : 85.6) * MM);
-    const h = Math.round((portrait ? 85.6 : 54) * MM);
+    const w = Math.round((portrait ? shortMm : longMm) * MM);
+    const h = Math.round((portrait ? longMm : shortMm) * MM);
     ctx.drawImage(img, Math.round((W - w) / 2), y, w, h);
     y += h + Math.round(20 * MM);
   }
   return toBlob(c, 'image/jpeg', 0.92);
+}
+
+async function addComposedPage(blob, kind, namePrefix) {
+  if (!pages.length && !els.docName.value) els.docName.value = `${namePrefix} ${defaultName().slice(5)}`;
+  const page = {
+    id: uid(), order: pages.length, original: blob, rotation: 0, quad: FULL_QUAD,
+    filter: 'original', kind, created: Date.now(),
+  };
+  await processPage(page);
+  pages.push(page);
+  await store.put(page);
+  render();
+  return page;
+}
+
+async function offerSave(page, title, text, art) {
+  const next = await ask({
+    title, text, art,
+    actions: [
+      { label: 'Save as PDF', value: 'pdf', icon: 'pdf', style: 'primary' },
+      { label: 'Save as picture', value: 'images', icon: 'image' },
+      { label: 'Later', value: null, style: 'ghost' },
+    ],
+  });
+  if (next === 'pdf' || next === 'images') await exportAs(next, [page]);
+}
+
+/* ---------- Passport ---------- */
+
+async function passportFlow(file) {
+  const scan = await editTemp(file, {
+    mode: 'passport', autoCrop: true, filter: 'enhance', aspect: MODES.passport.aspect,
+    title: 'Passport photo page', saveLabel: 'Done',
+  });
+  if (!scan) return;
+  busy(true, 'Putting the passport on a page…');
+  await nextFrame();
+  try {
+    // ID-3 size (passport data page): 125 × 88 mm.
+    const page = await addComposedPage(await composeRealSize([scan], 125, 88), 'passport', 'Passport');
+    busy(false);
+    await offerSave(page, 'Passport added', 'The photo page is on an A4 page at real size, ready to print or send.', 'passport');
+  } catch (err) {
+    console.error(err);
+    toast(err.message || 'Could not create the passport page.', 5000);
+  } finally {
+    busy(false);
+  }
 }
 
 /* ---------- Photo with filters ---------- */
@@ -368,7 +446,7 @@ async function photoFlow(file) {
   showSheet('Photo ready', [f], f);
 }
 
-async function addFiles(files, { autoCrop }) {
+async function addFiles(files, { autoCrop, filter, aspect }) {
   if (!files.length) return [];
   if (!pages.length && !els.docName.value) els.docName.value = defaultName();
   const added = [];
@@ -380,7 +458,7 @@ async function addFiles(files, { autoCrop }) {
       const quad = (autoCrop && detectDocument(canvas)) || FULL_QUAD;
       const page = {
         id: uid(), order: pages.length, original: blob, rotation: 0, quad,
-        filter: autoCrop ? 'enhance' : 'original', created: Date.now(),
+        filter: filter || 'enhance', aspect: aspect || 0, created: Date.now(),
       };
       await processPage(page);
       pages.push(page);
@@ -628,7 +706,7 @@ async function showLook() {
   await nextFrame();
   try {
     if (!ed.cropped) {
-      const full = warp(ed.src, ed.quad);
+      const full = warp(ed.src, ed.quad, ed.page.aspect || 0);
       // preview at reduced size so switching looks is instant
       const s = Math.min(1, 1100 / Math.max(full.width, full.height));
       ed.cropped = makeCanvas(full.width * s, full.height * s);
@@ -790,7 +868,9 @@ async function sendPending(device, btn) {
   label.textContent = `Connecting to ${device.name}…`;
   try {
     await sendFiles(device.code, pending.files, (msg) => { label.textContent = msg; });
-    label.textContent = `✓ Sent to ${device.name}`;
+    label.textContent = `Sent to ${device.name}`;
+    btn.classList.add('sent');
+    btn.querySelector('use').setAttribute('href', '#i-check');
     toast(`Sent to ${device.name}`);
   } catch (err) {
     console.error(err);
@@ -908,7 +988,13 @@ function renderDevices() {
     const rm = document.createElement('button');
     rm.className = 'btn ghost danger small';
     rm.textContent = 'Remove';
-    rm.onclick = () => { if (confirm(`Unlink ${d.name}?`)) forgetDevice(d.code); };
+    rm.onclick = async () => {
+      const ok = await ask({
+        title: `Unlink ${d.name}?`, text: 'You can link it again any time with the QR code.', art: 'devices',
+        actions: [{ label: 'Unlink', value: true, style: 'primary' }, { label: 'Cancel', value: false, style: 'ghost' }],
+      });
+      if (ok) forgetDevice(d.code);
+    };
     li.append(ic, info, rm);
     return li;
   }));
