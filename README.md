@@ -91,7 +91,7 @@ The camera and device linking were not part of that check.
 
 ## Development
 
-Wafaa Berbache found the problem, worked out the solution and tested the result. The app was built with AI assistance (Claude). The commit history shows where.
+Wafaa Berbache found the problem, worked out the solution and tested the result. The app was built with AI assistance.
 
 ## Third-party code
 
