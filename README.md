@@ -1,51 +1,105 @@
 # Pocket Scanner
 
-A document scanner and converter that runs in the browser. It works on iPhone, Android (Samsung) and PC, and installs to the home screen like an app.
+A document scanner and file converter that runs in the browser. It works on phones and computers, installs to the home screen, and processes your documents on your own device.
 
-- **Scan:** take a photo or pick pictures. The page edges are found automatically, and you can drag the corners to adjust.
-- **Scanning camera built in:** a live camera view with a frame shaped like what you scan (A4 page, ID card, opened passport, long receipt), on-screen hints, a short step-by-step guide for each type (the ? button) and a flashlight on phones that support it. If the camera can't start, the phone's own camera is used instead.
-- **Many scans at once:** keep tapping the shutter, then tap Review to crop, change the look of one scan or all of them, remove or add more before saving.
-- **Pick what you're scanning** (cards on the home screen, or the strip above the camera button):
-  - **A4 document:** pages straightened to an exact A4 shape, sharp black text.
-  - **Any paper:** notes, letters or any size of paper, keeping its own shape.
-  - **ID card:** front, then back, placed on one A4 page at real card size (85.6 × 54 mm).
-  - **Passport:** the photo page placed on A4 at real size (125 × 88 mm).
-  - **Receipt:** long paper with crisp, high-contrast text.
-  - **Photo:** pick a filter (Auto, Vivid, Warm, Cool, Matte, Mono, Noir) and save to Photos.
-- **Clean up:** rotate, and choose a look: Original, Enhance, Document (removes shadows), Grayscale or B&W.
-- **Multi-page:** add pages, reorder them and delete them.
-- **Save as:** PDF, Word (.docx) or JPG pictures. Use Share to send to Photos, Files, AirDrop, WhatsApp or Drive, or Download.
-- **Word → PDF:** turns a .docx file into a PDF that keeps the layout: fonts, tables, pictures, page breaks. The pages are stored as images, so text in that PDF can't be selected. Old .doc files need to be saved as .docx first.
-- **PDF → editable Word:** turns a PDF that contains text into a Word file you can edit. Pages without text (scans) are kept as pictures; there's no OCR.
-- **Link devices with a QR code:** no account and no email. Scan the QR code shown on your PC (or another phone) once. After that, the *Send to device* buttons send files straight across, device to device (WebRTC through the free PeerJS service). Both devices need the app open.
-- **Private:** everything is processed and stored on your device. Scans are never uploaded to a server.
+**[Open the app](https://wafa-lgtm.github.io/pocket-scanner/)**
 
-No build step and no dependencies: plain HTML, CSS and JavaScript modules.
+| Choose what to scan | Review the result | Save it |
+|---|---|---|
+| <img src="docs/screenshots/home.png" width="240" alt="Home screen with scan types"> | <img src="docs/screenshots/review.png" width="240" alt="A page straightened and cleaned, ready for review"> | <img src="docs/screenshots/export.png" width="240" alt="Export choices: PDF, Word and pictures"> |
 
-## Run locally
+## The problem
+
+Sending a clean copy of a document from a phone usually means installing an app, creating an account, or uploading private papers such as an ID card to a website. Pocket Scanner does the job in a web page, without an account and without uploading scans to a processing server.
+
+## Who it is for
+
+Anyone who needs to scan, convert or move a document quickly, such as students handing in handwritten work or people preparing application files.
+
+## Features
+
+- **Six scan types:** A4 document, any paper, ID card, passport, receipt and photo. ID cards (85.6 × 54 mm) and passports (125 × 88 mm) are placed on A4 at real size.
+- **Automatic page detection**, with corners you can drag to correct it.
+- **Built-in camera** with a guide frame for each type, many shots in a row, and a flashlight where the phone supports it. If it cannot start, the phone's own camera is used.
+- **Clean-up filters:** Enhance, Document (removes shadows), Grayscale and B&W, plus photo looks.
+- **Export** to PDF, Word or JPG, with page reordering.
+- **PDF to editable Word**, and **Word to PDF**.
+- **Device linking by QR code**, to send files between a phone and a computer.
+- **Installable**, and scans in progress survive closing the app.
+
+## Technologies
+
+HTML, CSS and JavaScript modules, with no framework and no build step. Browser APIs: Canvas, MediaDevices (camera), IndexedDB, Service Worker and WebRTC (through PeerJS). The bundled libraries are [listed below](#third-party-code).
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Camera or picture] --> B[Find page corners]
+  B --> C[Straighten]
+  C --> D[Filter]
+  D --> E[(IndexedDB)]
+  E --> F[PDF, Word or JPG]
+  F --> G[Share, download or send to a linked device]
+```
+
+| File | Role |
+|---|---|
+| `js/imaging.js` | Page detection, perspective correction and filters |
+| `js/camera.js` | Live camera and flashlight |
+| `js/pdf.js`, `js/docx.js`, `js/zip.js` | Write PDF, Word and ZIP files directly, without a library |
+| `js/convert.js`, `js/word2pdf.js` | PDF to Word, and Word to PDF |
+| `js/link.js` | Device linking and file transfer |
+| `js/store.js` | Saves pages in IndexedDB |
+| `js/app.js` | Interface and app state |
+
+**Finding the page.** The picture is reduced to 320 px and blurred, then an Otsu threshold separates bright paper from the background. The largest bright region becomes the page, and its four extreme points become the corners. If the shape is not close to a rectangle, the app does not guess and leaves the corners to you.
+
+**Straightening.** A homography maps the four corners to a rectangle, with bilinear sampling. Known formats are forced to their exact proportions.
+
+**Removing shadows.** The app estimates the brightness of the bare paper block by block, then divides the picture by it, so uneven light disappears and the ink stays dark.
+
+## Run it locally
 
 ```bash
+git clone https://github.com/wafa-lgtm/pocket-scanner.git
+cd pocket-scanner
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. Phones need an HTTPS address to use the camera, so test on a phone through the hosted version.
+Open http://localhost:8000. To use the camera on a phone, open the hosted version: browsers only allow the camera over HTTPS.
 
-## Put it online (HTTPS)
+To install it: Safari > Share > **Add to Home Screen** on iPhone, or the browser menu > **Install app** on Android and computers.
 
-GitHub Pages hosts it for free. On a free GitHub plan, Pages only works for **public** repositories.
+## Testing
 
-1. Settings → General → Danger Zone → Change visibility → **Public** (the repo only contains the app's code, no scans).
-2. Settings → Pages → Source: **Deploy from a branch**, branch **main**, folder **/ (root)** → Save.
-3. After about a minute, the app is at `https://wafa-lgtm.github.io/pocket-scanner/`.
+There are no automated tests yet. These were checked by script in Chromium, with an artificial photo of a page and a sample PDF:
 
-Then open that link on each device. On iPhone: Safari → Share → **Add to Home Screen**. On Samsung: Chrome menu → **Install app** / **Add to Home screen**. On PC: Chrome/Edge → install icon in the address bar, or just bookmark it.
+- the detected corners were within about 1% of the real ones
+- PDF, Word and JPG exports produced valid files
+- a text PDF became a Word file with its text intact, and converted back to PDF
 
-## Third-party code (in `vendor/`)
+The camera and device linking were not part of that check.
 
-- [PDF.js](https://github.com/mozilla/pdf.js) 4.10 (Apache-2.0): reads PDFs for the Word converter
+## Known limitations
+
+- Page detection needs the paper to be brighter than the background. White paper on a white table needs manual corners.
+- There is no text recognition (OCR). Scanned pages stay pictures in Word files.
+- Word to PDF stores each page as a picture, so its text cannot be selected. Old `.doc` files must be saved as `.docx` first.
+- HEIC photos only open on Apple devices.
+- Device linking needs the app open on both devices and uses the public PeerJS service to connect them. If a direct connection is impossible, the encrypted transfer may pass through a relay.
+
+## Development
+
+Built with AI assistance (Claude). The commit history shows where.
+
+## Third-party code
+
+In `vendor/` and `fonts/`:
+
+- [PDF.js](https://github.com/mozilla/pdf.js) 4.10 (Apache-2.0): reads PDFs
+- [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) 0.4 (Apache-2.0) and [JSZip](https://github.com/Stuk/jszip) 3.10 (MIT): lay out Word files
+- [html2canvas](https://github.com/niklasvh/html2canvas) 1.4 (MIT): turns those pages into pictures
 - [PeerJS](https://github.com/peers/peerjs) 1.5 (MIT): device-to-device transfer
-- [jsQR](https://github.com/cozmo/jsQR) 1.4 (Apache-2.0): reads QR codes from the camera
-- [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) 0.4 (Apache-2.0) + [JSZip](https://github.com/Stuk/jszip) 3.10 (MIT): lay out Word files for Word → PDF
-- [html2canvas](https://github.com/niklasvh/html2canvas) 1.4 (MIT): turns the laid-out pages into images
-- [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (SIL Open Font License, see `fonts/OFL.txt`): the app's font
-- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0 (MIT): draws QR codes
+- [jsQR](https://github.com/cozmo/jsQR) 1.4 (Apache-2.0) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0 (MIT): read and draw QR codes
+- [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (SIL Open Font License, see `fonts/OFL.txt`)
