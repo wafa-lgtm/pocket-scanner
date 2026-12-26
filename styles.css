@@ -376,7 +376,12 @@ main { max-width: 760px; margin: 0 auto; padding: 6px 20px 0; }
 .filter.has-preview { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 6px 8px; font-size: 12.5px; width: 80px; }
 .filter .fprev { width: 64px; height: 64px; border-radius: 11px; background: #000 center / cover no-repeat; }
 .filter.active { border-color: #7b8fff; color: #fff; background: #1b2447; }
-.editor-hint { text-align: center; color: #828aa0; font-size: 13px; padding: 6px 12px 12px; }
+.editor-hint { text-align: center; color: #828aa0; font-size: 13px; padding: 6px 12px 10px; }
+.ed-download {
+  flex: none; align-self: center; width: calc(100% - 24px); max-width: 420px; min-height: 50px; margin: 0 12px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  color: #fff; background: #1b2447; border: 1px solid #3a4a86; border-radius: 16px; font-weight: 700;
+}
 
 /* ---------- Sheets ---------- */
 .sheet-backdrop {
@@ -678,3 +683,9 @@ body::after {
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text);
 }
 .rev-filters button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+/* Keep the three crop tools on one row on small phones */
+@media (max-width: 380px) {
+  .editor-tools[data-pane="crop"] { flex-wrap: nowrap; }
+  .editor-tools[data-pane="crop"] .tool { flex: 1; min-width: 0; padding: 10px 4px; }
+}

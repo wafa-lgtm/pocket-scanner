@@ -1111,6 +1111,36 @@ $('edSave').onclick = async () => {
   }
 };
 
+/** Save the scan being edited, exactly as it looks now. The editor stays open and nothing is changed. */
+$('edDownload').onclick = async () => {
+  const kind = ed.mode === 'photo' ? 'jpg' : await ask({
+    title: 'Download this scan',
+    text: 'It is saved with your current crop and look.',
+    art: 'download',
+    actions: [
+      { label: 'Picture (JPG)', value: 'jpg', icon: 'image', style: 'primary' },
+      { label: 'PDF', value: 'pdf', icon: 'pdf' },
+      { label: 'Word', value: 'docx', icon: 'word' },
+      { label: 'Cancel', value: null, style: 'ghost' },
+    ],
+  });
+  if (!kind) return;
+  busy(true, 'Creating file…');
+  await nextFrame();
+  try {
+    const out = await renderPage({ ...ed.page, rotation: ed.rotation, quad: ed.quad, filter: ed.filter }, ed.img);
+    const i = pages.indexOf(ed.page);
+    const base = i < 0 ? defaultName().replace('Scan', ed.mode === 'photo' ? 'Photo' : 'Scan')
+      : pages.length > 1 ? `${fileBase()} - page ${i + 1}` : fileBase();
+    await exportAs(kind, [{ processed: out.blob, width: out.width, height: out.height }], base);
+  } catch (err) {
+    console.error(err);
+    toast(err.message || 'Could not create the file.');
+  } finally {
+    busy(false);
+  }
+};
+
 /* ---------- export ---------- */
 
 let pending = null; // { files: File[], download: File }
@@ -1123,12 +1153,11 @@ async function collectImages(list = pages) {
   })));
 }
 
-async function exportAs(kind, list = pages) {
+async function exportAs(kind, list = pages, base = fileBase()) {
   if (!list.length) return;
   busy(true, 'Creating file…');
   await nextFrame();
   try {
-    const base = fileBase();
     const images = await collectImages(list);
     let files, download, label;
     if (kind === 'pdf') {
