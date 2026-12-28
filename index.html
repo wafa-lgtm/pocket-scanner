@@ -49,6 +49,9 @@
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
     <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></symbol>
+    <symbol id="i-portrait" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="9.5" r="3.2"/><path d="M6.5 21c.4-3.6 2.6-5.4 5.5-5.4s5.100 1.800 5.500 5.400"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4.500L20 9M20 13a8 8 0 0 1-14 4.500L4 15"/><path d="M20 4v5h-5M4 20v-5h5"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></symbol>
     <symbol id="i-flash" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.3-2.5 3.8M12 17.2v.1"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
@@ -158,7 +161,16 @@
           <span class="mode-art"><svg viewBox="0 0 96 72" class="art"><rect x="18" y="10" width="60" height="50" rx="6" class="paper"/><rect x="23" y="15" width="50" height="34" rx="3" class="sky"/><circle cx="62" cy="25" r="5" class="sun"/><path d="M23 49l14-16 10 10 7-7 19 13z" class="hill"/></svg></span>
           <span class="mode-text"><b>Photo</b><small>Filters to make it shine</small></span>
         </button>
+        <button class="mode-card m-idphoto" data-start="idphoto">
+          <span class="mode-art"><svg viewBox="0 0 96 72" class="art"><g transform="translate(0 0)"><rect x="6" y="6" width="24" height="29" rx="2" class="paper"/><circle cx="18" cy="17" r="5" class="tag"/><path d="M9.5 33c.6-6.5 4-9 8.5-9s7.9 2.5 8.5 9z" class="tag"/></g><g transform="translate(29.5 0)"><rect x="6" y="6" width="24" height="29" rx="2" class="paper"/><circle cx="18" cy="17" r="5" class="tag"/><path d="M9.5 33c.6-6.5 4-9 8.5-9s7.9 2.5 8.5 9z" class="tag"/></g><g transform="translate(59 0)"><rect x="6" y="6" width="24" height="29" rx="2" class="paper"/><circle cx="18" cy="17" r="5" class="tag"/><path d="M9.5 33c.6-6.5 4-9 8.5-9s7.9 2.5 8.5 9z" class="tag"/></g><g transform="translate(0 33)"><rect x="6" y="6" width="24" height="29" rx="2" class="paper"/><circle cx="18" cy="17" r="5" class="tag"/><path d="M9.5 33c.6-6.5 4-9 8.5-9s7.9 2.5 8.5 9z" class="tag"/></g><g transform="translate(29.5 33)"><rect x="6" y="6" width="24" height="29" rx="2" class="paper"/><circle cx="18" cy="17" r="5" class="tag"/><path d="M9.5 33c.6-6.5 4-9 8.5-9s7.9 2.5 8.5 9z" class="tag"/></g><g transform="translate(59 33)"><rect x="6" y="6" width="24" height="29" rx="2" class="paper"/><circle cx="18" cy="17" r="5" class="tag"/><path d="M9.5 33c.6-6.5 4-9 8.5-9s7.9 2.5 8.5 9z" class="tag"/></g></svg></span>
+          <span class="mode-text"><b>ID photo <span lang="ar" dir="rtl">صورة شمسية</span></b><small>8 photos with a white background, for library cards and registrations. The camera shows you how.</small></span>
+        </button>
       </div>
+    </section>
+
+    <section id="idpSaved" class="idp-saved" hidden>
+      <h2 class="section-title">Your ID photos</h2>
+      <div id="idpList" class="idp-list"></div>
     </section>
 
     <section class="tools">
@@ -223,6 +235,7 @@
       <div class="cam-title"><b id="camTitle">A4 document</b><span id="camStep"></span></div>
       <div class="cam-top-right">
         <button id="camTorch" class="cam-icon" aria-label="Flashlight" hidden><svg class="ic"><use href="#i-flash"/></svg></button>
+        <button id="camFlip" class="cam-icon" aria-label="Switch between front and back camera" hidden><svg class="ic"><use href="#i-flip"/></svg></button>
         <button id="camHelp" class="cam-icon" aria-label="How to scan"><svg class="ic"><use href="#i-help"/></svg></button>
       </div>
     </div>
@@ -280,6 +293,40 @@
         <div id="revFilters" class="rev-filters"></div>
       </div>
       <button id="revDone" class="btn primary big full"><svg class="ic"><use href="#i-check"/></svg><span>Done</span></button>
+    </div>
+  </div>
+
+  <!-- ID photo -->
+  <div id="idp" class="editor idp" hidden role="dialog" aria-modal="true" aria-label="ID photo">
+    <div class="editor-top">
+      <button id="idpRetake" class="ed-link">Retake</button>
+      <div class="idp-title"><b>ID photo</b><span lang="ar" dir="rtl">صورة شمسية</span></div>
+      <button id="idpDone" class="ed-link strong">Done</button>
+    </div>
+    <div class="idp-stage">
+      <div id="idpFrame" class="idp-frame">
+        <canvas id="idpCanvas"></canvas>
+        <svg class="idp-oval" viewBox="0 0 350 450" aria-hidden="true"><ellipse cx="175" cy="210" rx="122" ry="170"/><path d="M0 40h350M0 380h350"/></svg>
+      </div>
+    </div>
+    <p id="idpNote" class="idp-note" role="status"></p>
+    <div class="idp-tools">
+      <div class="idp-row">
+        <span class="idp-label">Background</span>
+        <div class="tabs" role="radiogroup" aria-label="Background">
+          <button class="tab" data-idp-bg="white" role="radio">White</button>
+          <button class="tab" data-idp-bg="original" role="radio">Original</button>
+        </div>
+        <button id="idpAuto" class="idp-mini" aria-label="Frame the face automatically"><svg class="ic"><use href="#i-wand"/></svg></button>
+        <button id="idpDelete" class="idp-mini" aria-label="Delete this ID photo"><svg class="ic"><use href="#i-trash"/></svg></button>
+      </div>
+      <label class="idp-slide"><span>Zoom</span><input id="idpZoom" type="range" min="-100" max="100" step="1"></label>
+      <label class="idp-slide"><span>Straighten</span><input id="idpTilt" type="range" min="-15" max="15" step="0.1"></label>
+      <label class="idp-slide"><span>Brighten</span><input id="idpLight" type="range" min="0" max="5" step="1"></label>
+    </div>
+    <div class="idp-actions">
+      <button id="idpPrint" class="btn primary big"><svg class="ic"><use href="#i-print"/></svg>Print 8 photos</button>
+      <button id="idpSingle" class="btn big idp-second"><svg class="ic"><use href="#i-image"/></svg>One photo</button>
     </div>
   </div>
 

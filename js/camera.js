@@ -7,11 +7,12 @@ export function cameraSupported() {
   return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 }
 
-export async function startCamera(video) {
+/** facing: 'environment' (back camera) or 'user' (selfie camera). */
+export async function startCamera(video, facing = 'environment') {
   stopCamera(video);
   const tries = [
-    { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
-    { facingMode: { ideal: 'environment' } },
+    { facingMode: { ideal: facing }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+    { facingMode: { ideal: facing } },
     true,
   ];
   let lastErr;

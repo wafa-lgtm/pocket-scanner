@@ -210,6 +210,9 @@ main { max-width: 760px; margin: 0 auto; padding: 6px 20px 0; }
 .m-passport { --tint: #e8e4ff; --ink: #5b3fd6; --deep: #2d2575; }
 .m-receipt { --tint: #ffe9e4; --ink: #e2553b; }
 .m-photo { --tint: #e3f2ff; --ink: #1d8fe1; }
+.m-idphoto { --tint: #dff5f7; --ink: #0c8f9e; grid-column: 1 / -1; flex-direction: row; align-items: center; padding: 10px; }
+.m-idphoto .mode-art { width: 40%; max-width: 230px; flex: none; }
+.m-idphoto .mode-text span { font-weight: 700; color: var(--ink); white-space: nowrap; }
 @media (prefers-color-scheme: dark) {
   .mode-card { --paper: #f4f5f9; }
   .m-a4 { --tint: #1c2346; --ink: #7d90ff; }
@@ -218,6 +221,7 @@ main { max-width: 760px; margin: 0 auto; padding: 6px 20px 0; }
   .m-passport { --tint: #231d45; --ink: #9b85ff; --deep: #3a2f8f; }
   .m-receipt { --tint: #3a1a14; --ink: #ff7e66; }
   .m-photo { --tint: #0f2638; --ink: #5ab7ff; }
+  .m-idphoto { --tint: #0c2b30; --ink: #4fd0de; }
 }
 
 /* ---------- Current scan ---------- */
@@ -689,3 +693,46 @@ body::after {
   .editor-tools[data-pane="crop"] { flex-wrap: nowrap; }
   .editor-tools[data-pane="crop"] .tool { flex: 1; min-width: 0; padding: 10px 4px; }
 }
+
+/* ================= ID photo ================= */
+.cam.mirror video { transform: scaleX(-1); }
+.cam-frame.good { outline: 3px solid #9dffcf; }
+.cam-frame.face .cam-scanline { display: none; }
+.cam-tip { transition: top .35s, background .2s, color .2s; }
+.cam-tip.good { background: #9dffcf; color: #0d1220; }
+
+.idp-saved { margin-top: 28px; }
+.idp-list { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding: 4px 2px 10px; }
+.idp-list::-webkit-scrollbar { display: none; }
+.idp-thumb { flex: none; width: 84px; aspect-ratio: 35 / 45; border-radius: 12px; border: 3px solid var(--surface); background: #fff center / cover no-repeat; box-shadow: var(--shadow); }
+
+.idp-title { text-align: center; display: flex; flex-direction: column; line-height: 1.25; }
+.idp-title b { font-weight: 800; }
+.idp-title span { color: #9dffcf; font-size: 13px; font-weight: 700; }
+.idp-stage { flex: 1; min-height: 150px; container-type: size; display: grid; place-items: center; margin: 6px 16px; }
+.idp-frame {
+  position: relative; touch-action: none; cursor: grab; overflow: hidden; border-radius: 6px; background: #fff;
+  aspect-ratio: 35 / 45; width: min(100cqw, 77.7cqh);
+}
+.idp-frame canvas { display: block; width: 100%; height: 100%; }
+.idp-oval { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.idp-oval * { fill: none; stroke: #0c8f9e; stroke-width: 2.5; stroke-dasharray: 9 7; }
+.idp-frame.adjusting .idp-oval { opacity: .9; }
+.idp-note { margin: 0; padding: 2px 20px 8px; text-align: center; font-size: 13px; line-height: 1.35; color: #828aa0; }
+.idp-note.warn { color: #ffcf70; font-weight: 650; }
+.idp-tools { width: 100%; max-width: 480px; margin: 0 auto; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.idp-row { display: flex; gap: 8px; margin-bottom: 4px; align-items: center; }
+.idp-label { width: 76px; flex: none; font-size: 13px; font-weight: 650; color: #c9cfdd; }
+.idp-row .tabs { flex: 1; }
+.idp-row .tab { flex: 1; padding: 9px 6px; font-size: 13px; }
+.idp-row .tab[aria-checked="true"] { background: #2a3146; color: #fff; }
+.idp-row .tab:disabled { opacity: .4; }
+.idp-mini { width: 44px; min-height: 44px; border-radius: 13px; background: #151925; color: #d5dbea; display: grid; place-items: center; }
+.idp-slide { display: grid; grid-template-columns: 78px 1fr; align-items: center; font-size: 13px; font-weight: 650; color: #c9cfdd; }
+.idp-slide input { width: 100%; height: 32px; margin: 0; accent-color: #7b8fff; }
+.idp-actions { width: 100%; max-width: 480px; margin: 0 auto; padding: 8px 16px 14px; display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; }
+.idp-actions .btn { padding-left: 8px; padding-right: 8px; }
+.idp-second { background: #1b2447; color: #fff; border: 1px solid #3a4a86; }
+.idp:not([hidden]) ~ .toast { bottom: calc(130px + var(--safe-b)); }
+@media (max-width: 380px) { .idp-actions .btn { font-size: 14.5px; gap: 5px; padding-left: 4px; padding-right: 4px; white-space: nowrap; } .idp-label { font-size: 12px; } .idp-row { gap: 6px; } .idp-row .tab { padding: 9px 3px; } }
+.tips-card .btn.full { position: sticky; bottom: 0; }

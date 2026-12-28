@@ -19,6 +19,7 @@ Anyone who needs to scan, convert or move a document quickly, such as students h
 ## Features
 
 - **Six scan types:** A4 document, any paper, ID card, passport, receipt and photo. ID cards (85.6 × 54 mm) and passports (125 × 88 mm) are placed on A4 at real size.
+- **ID photos (صورة شمسية):** the camera guides the face into place, then the app frames it at 35 × 45 mm on a white background and makes a sheet of 8 to print, or one file to upload.
 - **Automatic page detection**, with corners you can drag to correct it.
 - **Built-in camera** with a guide frame for each type, many shots in a row, and a flashlight where the phone supports it. If it cannot start, the phone's own camera is used.
 - **Clean-up filters:** Enhance, Document (removes shadows), Grayscale and B&W, plus photo looks.
@@ -47,6 +48,7 @@ flowchart LR
 |---|---|
 | `js/imaging.js` | Page detection, perspective correction and filters |
 | `js/camera.js` | Live camera and flashlight |
+| `js/idphoto.js`, `js/face.js` | ID photos: face guidance, framing, white background and the print sheet |
 | `js/pdf.js`, `js/docx.js`, `js/zip.js` | Write PDF, Word and ZIP files directly, without a library |
 | `js/convert.js`, `js/word2pdf.js` | PDF to Word, and Word to PDF |
 | `js/link.js` | Device linking and file transfer |
@@ -86,6 +88,7 @@ The camera and device linking were not part of that check.
 - Page detection needs the paper to be brighter than the background. White paper on a white table needs manual corners.
 - There is no text recognition (OCR). Scanned pages stay pictures in Word files.
 - Word to PDF stores each page as a picture, so its text cannot be selected. Old `.doc` files must be saved as `.docx` first.
+- ID photos follow the 35 × 45 mm white-background format, but the office receiving them decides whether to accept one. Fine or loose hair can lose some detail when the background is replaced.
 - HEIC photos only open on Apple devices.
 - Device linking needs the app open on both devices and uses the public PeerJS service to connect them. If a direct connection is impossible, the encrypted transfer may pass through a relay.
 
@@ -99,6 +102,7 @@ In `vendor/` and `fonts/`:
 
 - [PDF.js](https://github.com/mozilla/pdf.js) 4.10 (Apache-2.0): reads PDFs
 - [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) 0.4 (Apache-2.0) and [JSZip](https://github.com/Stuk/jszip) 3.10 (MIT): lay out Word files
+- [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) 0.10.21 (Apache-2.0): finds the face and separates the person from the background, on the device
 - [html2canvas](https://github.com/niklasvh/html2canvas) 1.4 (MIT): turns those pages into pictures
 - [PeerJS](https://github.com/peers/peerjs) 1.5 (MIT): device-to-device transfer
 - [jsQR](https://github.com/cozmo/jsQR) 1.4 (Apache-2.0) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0 (MIT): read and draw QR codes

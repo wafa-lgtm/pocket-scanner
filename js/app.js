@@ -12,6 +12,7 @@ import {
 } from './link.js';
 import qrcode from '../vendor/qrcode.mjs';
 import { cameraSupported, startCamera, stopCamera, torchSupported, setTorch, frameRect, screenRectToVideo, grabFrame } from './camera.js';
+import { initIdPhoto, newIdPhoto, watchFace } from './idphoto.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -168,6 +169,7 @@ const MODES = {
   paper: { action: 'Scan any paper', label: 'Any paper', chip: 'Any paper', icon: 'paper', kind: 'pages', autoCrop: true, filter: 'enhance' },
   id: { action: 'Scan an ID card', label: 'ID card', chip: 'ID card', icon: 'id', kind: 'id', autoCrop: true, filter: 'enhance', aspect: 85.6 / 54 },
   passport: { action: 'Scan a passport', label: 'Passport', chip: 'Passport', icon: 'passport', kind: 'passport', autoCrop: true, filter: 'enhance', aspect: 125 / 88 },
+  idphoto: { action: 'Take an ID photo', label: 'ID photo', chip: 'ID photo', icon: 'portrait', kind: 'idphoto', autoCrop: false },
   receipt: { action: 'Scan a receipt', label: 'Receipt', chip: 'Receipt', icon: 'receipt', kind: 'pages', autoCrop: true, filter: 'document' },
   photo: { action: 'Take a photo', label: 'Photo', chip: 'Photo', icon: 'image', kind: 'photo', autoCrop: false, filter: 'p-auto' },
 };
@@ -195,7 +197,7 @@ function setMode(m, fromStrip = false) {
   $('cameraBtn').setAttribute('aria-label', label);
   const heroText = $('heroStartText');
   if (heroText) heroText.textContent = label;
-  $('shutterIcon').innerHTML = `<use href="#i-${m === 'photo' ? 'camera' : 'scan'}"/>`;
+  $('shutterIcon').innerHTML = `<use href="#i-${m === 'photo' || m === 'idphoto' ? 'camera' : 'scan'}"/>`;
   const chip = document.querySelector(`.mode-chip[data-mode="${m}"]`);
   if (chip && fromStrip) chip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 }
@@ -206,10 +208,14 @@ setMode(mode);
 function startScan(m = mode) {
   setMode(m);
   if (cameraSupported()) openCam();
-  else els.cameraInput.click();
+  else openPhoneCamera();
+}
+function openPhoneCamera() {
+  els.cameraInput.setAttribute('capture', MODES[mode].kind === 'idphoto' && cam.facing === 'user' ? 'user' : 'environment');
+  els.cameraInput.click();
 }
 function openGallery() {
-  els.galleryInput.multiple = MODES[mode].kind !== 'passport';
+  els.galleryInput.multiple = !['passport', 'idphoto'].includes(MODES[mode].kind);
   els.galleryInput.click();
 }
 
@@ -310,6 +316,18 @@ function pickQuad(detected, frameQuad) {
 
 async function importFiles(files) {
   const m = MODES[mode];
+  if (m.kind === 'idphoto') {
+    busy(true, 'Opening picture…');
+    try {
+      const { canvas } = await normalizeFile(files[0]);
+      if (!$('cam').hidden) closeCam();
+      await newIdPhoto(canvas);
+    } catch (err) {
+      console.error(err);
+      toast(err.message || 'Could not open that picture.', 5000);
+    } finally { busy(false); }
+    return;
+  }
   if (m.kind === 'id') files = files.slice(0, Math.max(0, 2 - shots.length));
   if (m.kind === 'passport') { shots = []; files = files.slice(0, 1); }
   for (let i = 0; i < files.length; i++) {
@@ -333,6 +351,7 @@ async function importFiles(files) {
 /* ---------- in-app camera ---------- */
 
 const GHOSTS = {
+  idphoto: '<svg viewBox="0 0 350 450" preserveAspectRatio="none"><ellipse class="g" cx="175" cy="210" rx="122" ry="170"/><path class="g" d="M120 365c-4 32-22 42-52 50-28 8-46 18-52 35M230 365c4 32 22 42 52 50 28 8 46 18 52 35"/><path class="g" d="M95 200h36M219 200h36" stroke-dasharray="4 9"/></svg>',
   a4: '<svg viewBox="0 0 210 297" preserveAspectRatio="none"><path class="g" d="M24 34h90M24 58h162M24 74h162M24 90h150M24 114h162M24 130h162M24 146h120M24 170h162M24 186h162M24 202h140M24 250h70M140 250h46"/></svg>',
   paper: '<svg viewBox="0 0 300 400" preserveAspectRatio="none"><path class="g" d="M40 70c40-8 120-10 200-4M40 110c50-6 150-6 220 0M40 150c60-4 120-4 180 0M40 190c50-6 150-6 210 0M40 230c40-4 100-4 150 0"/></svg>',
   idFront: '<svg viewBox="0 0 856 540" preserveAspectRatio="none"><path class="g" d="M40 90h776"/><rect class="gf" x="60" y="140" width="220" height="300" rx="18"/><circle class="g" cx="170" cy="250" r="48"/><path class="g" d="M95 410c16-56 50-84 75-84s59 28 75 84"/><path class="g" d="M330 175h300M330 245h420M330 315h360M330 385h260"/><text class="gt" x="60" y="70">FRONT</text></svg>',
@@ -343,6 +362,7 @@ const GHOSTS = {
 };
 
 const GUIDES = {
+  idphoto: { aspect: 35 / 45, fill: 0.94, face: true, tip: 'Put your face inside the oval' },
   a4: { aspect: 210 / 297, tip: 'Fit the whole page inside the frame' },
   paper: { aspect: 3 / 4, fill: 0.92, tip: 'Fit the whole paper inside the frame' },
   id: { aspect: 85.6 / 54, tips: ['Front side: place the card inside the frame', 'Now turn the card over: back side'] },
@@ -353,6 +373,10 @@ const GUIDES = {
 
 /* Small illustrations for the "how to scan" steps (78 x 62). */
 const TA = {
+  wall: '<svg viewBox="0 0 78 62"><rect x="4" y="4" width="10" height="54" rx="3" fill="#c9cfe4"/><circle class="ta-fill" cx="34" cy="22" r="7"/><path class="ta-fill" d="M22 54c0-13 5-21 12-21s12 8 12 21z"/><circle cx="67" cy="16" r="6" fill="#ffc65a"/><path d="M58 21l-9 5M60 26l-7 8M56 15H47" stroke="#ffc65a" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  face: '<svg viewBox="0 0 78 62"><ellipse class="ta-paper" cx="39" cy="30" rx="19" ry="25"/><circle class="ta-fill" cx="32" cy="27" r="2.4"/><circle class="ta-fill" cx="46" cy="27" r="2.4"/><path class="ta-ink" d="M39 29v7M33 43h12"/><path class="ta-accent" d="M39 2v5M39 54v6"/></svg>',
+  oval: '<svg viewBox="0 0 78 62"><circle class="ta-fill" cx="39" cy="25" r="10"/><path class="ta-fill" d="M22 57c1-12 8-18 17-18s16 6 17 18z"/><ellipse cx="39" cy="27" rx="16" ry="21" fill="none" stroke="#3ed49a" stroke-width="2.6" stroke-dasharray="5 4"/></svg>',
+  eight: `<svg viewBox="0 0 78 62"><rect class="ta-paper" x="3" y="6" width="72" height="50" rx="3"/>${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<g transform="translate(${6 + (i % 4) * 17} ${9 + Math.floor(i / 4) * 23})"><rect width="15" height="21" rx="1.5" fill="#eaeeff"/><circle class="ta-fill" cx="7.5" cy="8" r="3.4"/><path class="ta-fill" d="M2 21c0-6 2.500-8 5.500-8s5.500 2 5.500 8z"/></g>`).join('')}</svg>`,
   table: (inner) => `<svg viewBox="0 0 78 62"><rect class="ta-table" x="2" y="6" width="74" height="50" rx="8"/>${inner}</svg>`,
   a4: '<rect class="ta-paper" x="27" y="11" width="24" height="34" rx="2"/><path class="ta-ink" d="M31 18h16M31 23h16M31 28h12"/>',
   card: '<rect class="ta-paper" x="20" y="18" width="38" height="24" rx="3"/><rect class="ta-fill" x="24" y="23" width="9" height="12" rx="1.5"/><path class="ta-ink" d="M37 25h16M37 30h12M37 35h14"/>',
@@ -371,6 +395,12 @@ const TA = {
 };
 
 const TIPS = {
+  idphoto: [
+    [TA.wall, 'Stand in front of a plain wall', 'Face a window or a light, so there are no shadows.'],
+    [TA.face, 'Look straight ahead', 'Mouth closed, no sunglasses. With a headscarf, show the whole face.'],
+    [TA.oval, 'Put your face in the oval', 'Follow the hints. When it says "Perfect", tap the button.'],
+    [TA.eight, 'Get your 8 photos', 'On a white background, to print or to upload.'],
+  ],
   a4: [
     [TA.table(TA.a4), 'Lay the page flat', 'A dark, plain table works best. Good light, no shadows.'],
     [TA.phone(TA.a4), 'Hold the phone straight above it', 'Keep it parallel to the page so text stays straight.'],
@@ -403,7 +433,57 @@ const TIPS = {
   ],
 };
 
-const cam = { step: 0, frame: null, busy: false, torch: false };
+const cam = {
+  step: 0, frame: null, busy: false, torch: false, stopWatch: null, started: '',
+  facing: localStorage.getItem('idPhotoCamera') || 'user', // only used for ID photos; scans use the back camera
+};
+const wantedCamera = () => (GUIDES[mode].face ? cam.facing : 'environment');
+
+async function runCamera() {
+  stopWatching();
+  const facing = wantedCamera();
+  cam.started = facing;
+  await startCamera($('camVideo'), facing);
+  if ($('cam').hidden) { stopCamera($('camVideo')); return; }
+  $('camTorch').hidden = !torchSupported();
+  cam.torch = false;
+  $('camTorch').classList.remove('on');
+  $('cam').classList.toggle('mirror', facing === 'user');
+  layoutGuide();
+  watchIfFace();
+}
+
+function stopWatching() {
+  if (cam.stopWatch) cam.stopWatch();
+  cam.stopWatch = null;
+  $('camTip').classList.remove('good');
+  $('camFrame').classList.remove('good');
+}
+
+function watchIfFace() {
+  stopWatching();
+  if (!GUIDES[mode].face) return;
+  cam.stopWatch = watchFace($('camVideo'), () => ($('camTips').hidden ? cam.frame : null), () => cam.started === 'user', (text, state) => {
+    $('camTip').textContent = text;
+    $('camTip').classList.toggle('good', state === 'good');
+    $('camFrame').classList.toggle('good', state === 'good');
+  });
+}
+
+function cameraFailed(err) {
+  console.warn(err);
+  const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+  $('camErrorText').textContent = denied
+    ? 'Camera access was not allowed. You can allow it in your browser settings, or use the phone camera instead.'
+    : 'This device or browser could not start the camera here. You can use the phone camera instead.';
+  $('camError').hidden = false;
+}
+
+$('camFlip').onclick = async () => {
+  cam.facing = cam.facing === 'user' ? 'environment' : 'user';
+  localStorage.setItem('idPhotoCamera', cam.facing);
+  try { await runCamera(); } catch (err) { cameraFailed(err); }
+};
 
 $('camModes').replaceChildren(...Object.entries(MODES).map(([k, m]) => {
   const b = document.createElement('button');
@@ -416,6 +496,7 @@ $('camModes').replaceChildren(...Object.entries(MODES).map(([k, m]) => {
     cam.step = 0;
     updateCamUI();
     b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    if (cam.started !== wantedCamera()) runCamera().catch(cameraFailed); else watchIfFace();
     maybeShowTips();
   };
   return b;
@@ -429,24 +510,15 @@ async function openCam() {
   $('camError').hidden = true;
   cam.step = MODES[mode].kind === 'id' ? Math.min(shots.length, 1) : 0;
   updateCamUI();
+  document.querySelector(`[data-cam-mode="${mode}"]`).scrollIntoView({ inline: 'center', block: 'nearest' });
   try {
-    await startCamera($('camVideo'));
-    $('camTorch').hidden = !torchSupported();
-    cam.torch = false;
-    $('camTorch').classList.remove('on');
-    layoutGuide();
+    await runCamera();
     maybeShowTips();
-  } catch (err) {
-    console.warn(err);
-    const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
-    $('camErrorText').textContent = denied
-      ? 'Camera access was not allowed. You can allow it in your browser settings, or use the phone camera instead.'
-      : 'This device or browser could not start the camera here. You can use the phone camera instead.';
-    $('camError').hidden = false;
-  }
+  } catch (err) { cameraFailed(err); }
 }
 
 function closeCam() {
+  stopWatching();
   stopCamera($('camVideo'));
   $('cam').hidden = true;
   $('camTips').hidden = true;
@@ -459,6 +531,9 @@ function updateCamUI() {
   const kind = m.kind;
   $('camStep').textContent = kind === 'id' ? (cam.step === 0 ? 'Front side · 1 of 2' : 'Back side · 2 of 2')
     : shots.length ? `${shots.length} taken` : '';
+  $('camFlip').hidden = kind !== 'idphoto';
+  $('camStack').style.visibility = kind === 'idphoto' ? 'hidden' : '';
+  $('camFrame').classList.toggle('face', kind === 'idphoto');
   $('camSkip').hidden = !(kind === 'id' && cam.step === 1);
   document.querySelectorAll('[data-cam-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.camMode === mode)));
   $('camModes').classList.toggle('locked', shots.length > 0);
@@ -513,6 +588,7 @@ window.addEventListener('resize', () => layoutGuide());
 function maybeShowTips(force = false) {
   const key = `tips-${mode}`;
   if (!force && localStorage.getItem(key)) return;
+  $('tipsKicker').textContent = MODES[mode].kind === 'idphoto' ? 'How to take it · صورة شمسية' : 'How to scan';
   $('tipsTitle').textContent = MODES[mode].label;
   $('tipsSteps').replaceChildren(...TIPS[mode].map(([art, title, text], i) => {
     const li = document.createElement('li');
@@ -543,6 +619,11 @@ $('camShutter').onclick = async () => {
   flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
   try {
     const canvas = await grabFrame(video);
+    if (MODES[mode].kind === 'idphoto') {
+      closeCam();
+      await newIdPhoto(canvas);
+      return;
+    }
     const g = GUIDES[mode];
     let quad;
     if (g.free) {
@@ -581,7 +662,7 @@ $('camClose').onclick = async () => {
   closeCam();
   openReview();
 };
-$('camUseNative').onclick = () => { closeCam(); els.cameraInput.click(); };
+$('camUseNative').onclick = () => { closeCam(); openPhoneCamera(); };
 $('camErrImport').onclick = () => { openGallery(); };
 $('camErrClose').onclick = () => { closeCam(); if (shots.length) openReview(); };
 
@@ -1475,6 +1556,7 @@ async function start() {
   }
   if (pages.length && !els.docName.value) els.docName.value = defaultName();
   render();
+  initIdPhoto({ ask, showSheet, toast, busy, retake: () => startScan('idphoto') });
   initLink({ toast, onFiles: onReceivedFiles, onDevicesChanged: () => { renderDevices(); if (!els.sheet.hidden) renderSendTargets(); } });
   const linkParam = new URLSearchParams(location.search).get('link');
   if (linkParam) {
